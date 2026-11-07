@@ -1,0 +1,15 @@
+package com.kmp.written.domain.player.models
+
+import com.kmp.written.domain.models.VoiceInfo
+import kotlin.time.Duration
+
+data class ChapterPlayerState(
+    val currentChapter: PlayerChapter? = null,
+    val queue: List<PlayerChapter> = emptyList(),
+    val isPlaying: Boolean = false,
+    val isSeeking: Boolean = false,
+    val playbackSpeed: Float = 1.0f,
+    val playbackVoice: VoiceInfo? = null,
+    val timeElapsed: Duration = Duration.ZERO,
+    val totalDuration: Duration = Duration.ZERO,
+)

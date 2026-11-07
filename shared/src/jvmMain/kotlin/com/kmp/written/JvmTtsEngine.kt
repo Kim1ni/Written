@@ -1,0 +1,105 @@
+package com.kmp.written
+
+import co.touchlab.kermit.Logger
+import com.kmp.written.domain.models.VoiceInfo
+import com.kmp.written.domain.repositories.VoiceRepository
+import com.kmp.written.domain.tts.TtsEngine
+import com.kmp.written.domain.tts.models.TtsConfig
+import io.github.jvoiceproject.piperjni.PiperJNI
+import io.github.jvoiceproject.piperjni.PiperVoice
+import io.github.jvoiceproject.piperjni.PiperVoiceConfig
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.absolutePath
+import io.github.vinceglb.filekit.exists
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.io.path.Path
+
+class JvmTtsEngine(
+    private val voiceRepository: VoiceRepository
+) : TtsEngine {
+
+    private val logger = Logger.withTag("JvmTtsEngine")
+    private var piper: PiperVoice? = null
+    private var currentLoadedPath: String? = null
+
+    override val isInitialized: Boolean
+        get() = piper != null
+
+    override suspend fun initialize() = withContext(Dispatchers.IO) {
+        if (!isInitialized) {
+            PiperJNI.loadLibrary()
+        }
+    }
+
+    private suspend fun ensureVoiceFilesAvailable(voice: VoiceInfo): Pair<PlatformFile, PlatformFile> {
+        var currentVoice = voiceRepository.observeVoice(voice.id).first() ?: voice
+        if (!currentVoice.downloadFinished() || currentVoice.modelFilePath.isBlank()) {
+            logger.i { "Voice files not found for '${voice.name}'. Triggering download..." }
+            voiceRepository.downloadVoice(voice)
+
+            currentVoice = voiceRepository.observeVoice(voice.id)
+                .first { it != null && it.downloadFinished() }
+                ?: throw IllegalStateException("Failed to download voice '${voice.name}'")
+        }
+
+        val modelFile = PlatformFile(currentVoice.modelFilePath)
+        val configFile = PlatformFile(currentVoice.configFilePath)
+
+        if (!modelFile.exists() || !configFile.exists()) {
+            throw IllegalStateException("Downloaded voice files missing on disk for '${voice.name}'")
+        }
+        return Pair(modelFile, configFile)
+    }
+
+    private suspend fun loadVoiceModel(voice: VoiceInfo) {
+        val (modelFile, configFile) = ensureVoiceFilesAvailable(voice)
+        val modelFilePath = modelFile.absolutePath()
+
+        if (currentLoadedPath == modelFilePath && piper != null) {
+            return
+        }
+
+        piper?.close()
+        currentLoadedPath = null
+
+        val config = PiperVoiceConfig(Path(modelFile.absolutePath()))
+            .withConfigPath(Path(configFile.absolutePath()))
+            .withSpeakerId(0)
+
+        piper = PiperJNI.loadVoice(config)
+        currentLoadedPath = modelFilePath
+    }
+
+    override suspend fun synthesize(
+        text: String,
+        ttsConfig: TtsConfig
+    ): Pair<ByteArray, Int> = withContext(Dispatchers.IO) {
+        loadVoiceModel(ttsConfig.voiceInfo)
+
+        val voice = piper ?: throw IllegalStateException("Piper voice model is not loaded.")
+
+        val options = voice.options
+            .withLengthScale(if (ttsConfig.speed > 0f) 1.0f / ttsConfig.speed else 1.0f)
+
+        val pcmShorts = voice.textToAudio(text, options)
+        val sampleRate = voice.sampleRate
+
+        val pcmBytes = ByteArray(pcmShorts.size * 2)
+        ByteBuffer.wrap(pcmBytes)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .asShortBuffer()
+            .put(pcmShorts)
+
+        Pair(pcmBytes, sampleRate)
+    }
+
+    override suspend fun stop() = withContext(Dispatchers.IO) {
+        piper?.close()
+        piper = null
+        currentLoadedPath = null
+    }
+}

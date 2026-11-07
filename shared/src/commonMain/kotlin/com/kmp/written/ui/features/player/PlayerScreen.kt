@@ -1,0 +1,366 @@
+package com.kmp.written.ui.features.player
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import com.kmp.written.domain.models.BookInfo
+import com.kmp.written.domain.models.BookInfoId
+import com.kmp.written.domain.models.ChapterInfo
+import com.kmp.written.domain.models.ChapterInfoId
+import com.kmp.written.domain.models.VoiceInfo
+import com.kmp.written.ui.components.BookImage
+import com.kmp.written.ui.components.PreviewUtil
+import com.kmp.written.ui.components.VoiceSelectionBottomSheet
+import com.kmp.written.ui.theme.AppTheme
+import org.jetbrains.compose.resources.painterResource
+import written.shared.generated.resources.Res
+import written.shared.generated.resources.ic_arrow_back
+import written.shared.generated.resources.ic_bookmark_filled
+import written.shared.generated.resources.ic_bookmark_outlined
+import written.shared.generated.resources.ic_forward_30
+import written.shared.generated.resources.ic_list
+import written.shared.generated.resources.ic_more_vert
+import written.shared.generated.resources.ic_pause
+import written.shared.generated.resources.ic_play
+import written.shared.generated.resources.ic_record_voice_order
+import written.shared.generated.resources.ic_replay_30
+import written.shared.generated.resources.ic_skip_next
+import written.shared.generated.resources.ic_skip_previous
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
+@Composable
+fun PlayerScreen(
+    book: BookInfo?,
+    chapter: ChapterInfo?,
+    isPlaying: Boolean,
+    progressFraction: Float,
+    timeElapsed: Duration = Duration.ZERO,
+    totalDuration: Duration = Duration.ZERO,
+    selectedVoice: VoiceInfo? = null,
+    voices: List<VoiceInfo> = emptyList(),
+    onSeek: (Float) -> Unit,
+    onPlayPauseClick: () -> Unit,
+    onRewindClick: () -> Unit,
+    onForwardClick: () -> Unit,
+    onPreviousChapterClick: () -> Unit,
+    onNextChapterClick: () -> Unit,
+    onBookmarkToggle: () -> Unit,
+    onVoiceSelect: (VoiceInfo) -> Unit = {},
+    onVoiceDownload: (VoiceInfo) -> Unit = {},
+    onCancelVoiceDownload: (VoiceInfo) -> Unit = {},
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showVoiceSheet by remember { mutableStateOf(false) }
+
+    if (showVoiceSheet) {
+        VoiceSelectionBottomSheet(
+            voices = voices,
+            selectedVoice = selectedVoice,
+            onVoiceSelect = { voice ->
+                onVoiceSelect(voice)
+                showVoiceSheet = false
+            },
+            onVoiceDownload = onVoiceDownload,
+            onCancelDownload = onCancelVoiceDownload,
+            onDismiss = { showVoiceSheet = false }
+        )
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = modifier.fillMaxSize()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp)
+                .padding(top = 16.dp, bottom = 24.dp)
+        ) {
+            // Top App Bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBackClick) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_arrow_back),
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+
+                Text(
+                    text = "NOW PLAYING",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified
+                )
+
+                Row {
+                    IconButton(onClick = { showVoiceSheet = true }) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_record_voice_order),
+                            contentDescription = "Select Voice",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
+                    Box {
+                        var showMenu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_more_vert),
+                                contentDescription = "More Options",
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            offset = DpOffset(0.dp, 8.dp)
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (chapter?.isBookmarked == true) "Remove Bookmark" else "Bookmark Chapter"
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onBookmarkToggle()
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(
+                                            if (chapter?.isBookmarked == true) Res.drawable.ic_bookmark_filled
+                                            else Res.drawable.ic_bookmark_outlined
+                                        ),
+                                        contentDescription = null
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(0.5f))
+
+            // Book Cover Image
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier
+                        .fillMaxWidth(0.85f)
+                        .aspectRatio(0.7f)
+                ) {
+                    BookImage(
+                        coverPath = book?.coverFilePath,
+                        contentDescription = book?.title ?: "Cover",
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(0.5f))
+
+            // Title and Author
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = chapter?.title ?: "No Chapter Selected",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = book?.title ?: "",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                val authorsText = book?.authors?.joinToString(", ") { it.name }
+                if (!authorsText.isNullOrBlank()) {
+                    Text(
+                        text = "by $authorsText",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Progress Slider and Timers
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Slider(
+                    value = progressFraction,
+                    onValueChange = onSeek,
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = timeElapsed.formatTime(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    val remaining = totalDuration - timeElapsed
+                    Text(
+                        text = "-${remaining.formatTime()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Player Controls
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onPreviousChapterClick) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_skip_previous),
+                        contentDescription = "Previous Chapter",
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
+                IconButton(onClick = onRewindClick) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_replay_30),
+                        contentDescription = "Rewind 10s",
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
+                // Play / Pause Button
+                Surface(
+                    onClick = onPlayPauseClick,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.size(64.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
+                            ),
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+
+                IconButton(onClick = onForwardClick) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_forward_30),
+                        contentDescription = "Forward 10s",
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
+                IconButton(onClick = onNextChapterClick) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_skip_next),
+                        contentDescription = "Next Chapter",
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(0.2f))
+        }
+    }
+}
+
+private fun String?.isNull_or_blank(): Boolean = this == null || this.isBlank()
+
+private fun Duration.formatTime(): String {
+    val totalSeconds = inWholeSeconds.coerceAtLeast(0)
+    val minutes = totalSeconds / 60
+    val remainingSeconds = totalSeconds % 60
+    return "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
+}

@@ -1,0 +1,26 @@
+package com.kmp.written.domain.repositories
+
+import com.kmp.written.domain.models.BookInfo
+import com.kmp.written.domain.models.BookInfoId
+import com.kmp.written.ui.components.SearchFilter
+import kotlinx.coroutines.flow.Flow
+
+interface BookRepository {
+
+    fun book(bookId: BookInfoId): Flow<BookInfo>
+
+    fun books(): Flow<List<BookInfo>>
+
+    fun searchBooks(query: String = "", filter: SearchFilter? = null): Flow<List<BookInfo>>
+
+    suspend fun addBook(book: BookInfo)
+
+    suspend fun deleteBook(bookId: BookInfoId)
+
+    suspend fun favoriteBook(bookId: BookInfoId)
+
+    suspend fun unfavoriteBook(bookId: BookInfoId)
+
+    suspend fun toggleBookMadeFavorite(bookId: BookInfoId)
+
+}
