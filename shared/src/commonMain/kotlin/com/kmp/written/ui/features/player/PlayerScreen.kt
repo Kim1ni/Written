@@ -126,7 +126,7 @@ fun PlayerScreen(
                 }
 
                 Text(
-                    text = "NOW PLAYING",
+                    text = "Now playing",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -356,11 +356,21 @@ fun PlayerScreen(
     }
 }
 
-private fun String?.isNull_or_blank(): Boolean = this == null || this.isBlank()
-
-private fun Duration.formatTime(): String {
+private fun Duration.formatTimer(): String {
     val totalSeconds = inWholeSeconds.coerceAtLeast(0)
     val minutes = totalSeconds / 60
     val remainingSeconds = totalSeconds % 60
     return "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
+}
+
+private fun Duration.formatTime(): String {
+    val remainingHours= inWholeHours % 60
+    val remainingMinutes = inWholeMinutes % 60
+    val remainingSeconds = inWholeSeconds % 60
+
+    return if (remainingHours > 0) {
+        "${remainingHours}:${remainingMinutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}"
+    } else {
+        "${remainingMinutes}:${remainingSeconds.toString().padStart(2, '0')}"
+    }
 }
