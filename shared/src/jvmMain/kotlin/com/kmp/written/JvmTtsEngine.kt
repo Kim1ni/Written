@@ -25,13 +25,21 @@ class JvmTtsEngine(
     private val logger = Logger.withTag("JvmTtsEngine")
     private var piper: PiperVoice? = null
     private var currentLoadedPath: String? = null
+    private var isLibraryLoaded = false
 
     override val isInitialized: Boolean
-        get() = piper != null
+        get() = isLibraryLoaded && piper != null
 
     override suspend fun initialize() = withContext(Dispatchers.IO) {
-        if (!isInitialized) {
-            PiperJNI.loadLibrary()
+        if (!isLibraryLoaded) {
+            try {
+                PiperJNI.loadLibrary()
+                isLibraryLoaded = true
+                logger.i { "PiperJNI native library loaded successfully." }
+            } catch (e: Exception) {
+                logger.e(e) { "Failed to load PiperJNI native library" }
+                throw e
+            }
         }
     }
 
@@ -56,6 +64,10 @@ class JvmTtsEngine(
     }
 
     private suspend fun loadVoiceModel(voice: VoiceInfo) {
+        if (!isLibraryLoaded) {
+            initialize()
+        }
+
         val (modelFile, configFile) = ensureVoiceFilesAvailable(voice)
         val modelFilePath = modelFile.absolutePath()
 

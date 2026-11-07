@@ -115,7 +115,7 @@ class TrialTtsEngine(
         val engine = tts ?: error("Sherpa-Onnx OfflineTts engine not initialized.")
         val audio = engine.generate(text, sid = 0, speed = ttsConfig.speed)
 
-        val samples = audio.samples ?: FloatArray(0)
+        val samples = audio.samples
         val pcmBytes = ByteArray(samples.size * 2)
 
         for (i in samples.indices) {
