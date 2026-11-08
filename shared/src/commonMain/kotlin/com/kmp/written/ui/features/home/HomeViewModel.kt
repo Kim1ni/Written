@@ -25,7 +25,7 @@ import kotlin.time.Clock
 class HomeViewModel(
     private val bookRepository: BookRepository,
     private val chapterRepository: ChapterRepository,
-    private val tagRepository: TagRepository,
+    tagRepository: TagRepository,
     private val metadataReader: BookMetadataReader,
 ) : ViewModel() {
 

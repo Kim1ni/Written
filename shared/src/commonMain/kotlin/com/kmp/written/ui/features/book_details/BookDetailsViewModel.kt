@@ -37,7 +37,7 @@ class BookDetailsViewModel(
 
     val chapters: StateFlow<List<ChapterInfo>> = _selectedBookId
         .flatMapLatest { id ->
-            if (id != null) chapterRepository.chaptersInBook(id) else flowOf<List<ChapterInfo>>(emptyList())
+            if (id != null) chapterRepository.chaptersInBook(id) else flowOf(emptyList())
         }
         .stateIn(
             scope = viewModelScope,

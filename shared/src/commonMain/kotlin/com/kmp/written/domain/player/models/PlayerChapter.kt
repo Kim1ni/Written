@@ -10,7 +10,7 @@ import com.kmp.written.domain.models.ChapterInfoId
 import kotlin.time.Duration
 
 /**
- * Modeled for queue management and player engagement
+ * Modelled for queue management and player engagement
  */
 @Immutable
 data class PlayerChapter(

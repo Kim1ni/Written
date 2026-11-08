@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.kmp.written.ui.navigation.AppRoute
 import com.kmp.written.ui.navigation.Collections
 import com.kmp.written.ui.navigation.Favorites
 import com.kmp.written.ui.navigation.Home
@@ -29,7 +28,6 @@ import written.shared.generated.resources.ic_favorite_filled
 import written.shared.generated.resources.ic_favorite_outlined
 import written.shared.generated.resources.ic_home_filled
 import written.shared.generated.resources.ic_home_outlined
-import written.shared.generated.resources.ic_label
 import written.shared.generated.resources.ic_list
 import written.shared.generated.resources.ic_search
 

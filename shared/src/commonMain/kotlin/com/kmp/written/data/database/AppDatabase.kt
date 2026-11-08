@@ -6,8 +6,22 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import com.kmp.written.data.database.daos.*
-import com.kmp.written.data.database.entities.*
+import com.kmp.written.data.database.daos.AuthorDao
+import com.kmp.written.data.database.daos.BookDao
+import com.kmp.written.data.database.daos.ChapterDao
+import com.kmp.written.data.database.daos.QueueDao
+import com.kmp.written.data.database.daos.TagDao
+import com.kmp.written.data.database.daos.VoiceDao
+import com.kmp.written.data.database.entities.Author
+import com.kmp.written.data.database.entities.Book
+import com.kmp.written.data.database.entities.BookAuthorCrossRef
+import com.kmp.written.data.database.entities.BookTagCrossRef
+import com.kmp.written.data.database.entities.Chapter
+import com.kmp.written.data.database.entities.ChapterContent
+import com.kmp.written.data.database.entities.ChapterProgress
+import com.kmp.written.data.database.entities.QueueItem
+import com.kmp.written.data.database.entities.Tag
+import com.kmp.written.data.database.entities.Voice
 import kotlinx.coroutines.Dispatchers
 
 @Database(

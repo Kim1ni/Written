@@ -13,6 +13,12 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 abstract class QueueDao {
 
+    @Query("""
+        SELECT COUNT(*) 
+        FROM queue_items
+    """)
+    abstract fun count(): Int
+
     @Transaction
     @Query("""
         SELECT * 

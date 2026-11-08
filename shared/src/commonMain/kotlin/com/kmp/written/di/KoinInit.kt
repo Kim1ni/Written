@@ -1,6 +1,6 @@
 package com.kmp.written.di
 
-import com.kmp.written.data.downloader.FileDownloaderImpl
+import com.kmp.written.data.impl.downloader.FileDownloaderImpl
 import com.kmp.written.data.metadata.ManualBookMetadataReaderImpl
 import com.kmp.written.domain.downloader.FileDownloader
 import com.kmp.written.domain.metadata.BookMetadataReader

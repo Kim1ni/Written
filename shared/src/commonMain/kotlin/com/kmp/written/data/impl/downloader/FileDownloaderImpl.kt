@@ -1,4 +1,4 @@
-package com.kmp.written.data.downloader
+package com.kmp.written.data.impl.downloader
 
 import co.touchlab.kermit.Logger
 import com.kmp.written.domain.downloader.DownloadSpec

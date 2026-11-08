@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -30,21 +29,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.BookInfo
-import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
-import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.VoiceInfo
 import com.kmp.written.ui.components.BookImage
-import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.components.VoiceSelectionBottomSheet
-import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_arrow_back
@@ -60,7 +54,6 @@ import written.shared.generated.resources.ic_replay_30
 import written.shared.generated.resources.ic_skip_next
 import written.shared.generated.resources.ic_skip_previous
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 
 @Composable
 fun PlayerScreen(
@@ -394,13 +387,6 @@ fun PlayerScreen(
             Spacer(modifier = Modifier.weight(0.2f))
         }
     }
-}
-
-private fun Duration.formatTimer(): String {
-    val totalSeconds = inWholeSeconds.coerceAtLeast(0)
-    val minutes = totalSeconds / 60
-    val remainingSeconds = totalSeconds % 60
-    return "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
 }
 
 private fun Duration.formatTime(): String {

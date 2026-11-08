@@ -45,4 +45,5 @@ interface VoiceDao {
 
     @Query("DELETE FROM voices WHERE id = :id")
     suspend fun deleteVoice(id: VoiceInfoId)
+
 }

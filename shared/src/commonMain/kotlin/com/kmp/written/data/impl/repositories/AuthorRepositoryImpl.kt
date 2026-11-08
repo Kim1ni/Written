@@ -1,4 +1,4 @@
-package com.kmp.written.data.repositories
+package com.kmp.written.data.impl.repositories
 
 import com.kmp.written.data.database.daos.AuthorDao
 import com.kmp.written.domain.models.AuthorInfo

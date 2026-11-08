@@ -1,4 +1,4 @@
-package com.kmp.written.data.repositories
+package com.kmp.written.data.impl.repositories
 
 import com.kmp.written.data.database.daos.QueueDao
 import com.kmp.written.domain.player.models.PlayerChapter
@@ -12,7 +12,7 @@ class QueueRepositoryImpl(
 ) : QueueRepository {
 
     override val isEmpty: Boolean
-        get() = false
+        get() = queueDao.count() == 0
 
     override val currentIndex: Flow<Int>
         get() = queueDao.observeQueue().map { list ->

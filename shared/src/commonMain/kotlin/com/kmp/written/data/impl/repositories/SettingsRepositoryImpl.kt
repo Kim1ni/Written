@@ -1,4 +1,4 @@
-package com.kmp.written.data.repositories
+package com.kmp.written.data.impl.repositories
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences

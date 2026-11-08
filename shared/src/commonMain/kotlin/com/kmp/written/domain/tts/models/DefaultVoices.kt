@@ -4,7 +4,7 @@ import com.kmp.written.domain.models.VoiceInfo
 import com.kmp.written.domain.models.VoiceInfoId
 
 /**
- * Catalog object containing recommended Piper TTS voice models.
+ * Catalogue object containing recommended Piper TTS voice models.
  */
 object DefaultVoices {
     private fun createVoiceInfo(

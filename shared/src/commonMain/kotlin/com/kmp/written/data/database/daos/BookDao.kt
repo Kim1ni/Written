@@ -101,13 +101,26 @@ abstract class BookDao {
     """)
     abstract suspend fun deleteBook(bookId: BookInfoId)
 
-    @Query("UPDATE books SET isFavorite = 1 WHERE id = :bookId")
+    @Query("""
+        UPDATE books 
+        SET isFavorite = 1 
+        WHERE id = :bookId
+    """)
     abstract suspend fun favoriteBook(bookId: BookInfoId)
 
-    @Query("UPDATE books SET isFavorite = 0 WHERE id = :bookId")
+    @Query("""
+        UPDATE books 
+        SET isFavorite = 0 
+        WHERE id = :bookId
+    """)
     abstract suspend fun unfavoriteBook(bookId: BookInfoId)
 
-    @Query("UPDATE books SET isFavorite = NOT isFavorite WHERE id = :bookId")
+    @Query("""
+        UPDATE books 
+        SET isFavorite = NOT 
+        isFavorite 
+        WHERE id = :bookId
+    """)
     abstract suspend fun toggleBookMadeFavorite(bookId: BookInfoId)
 
 }

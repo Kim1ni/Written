@@ -19,18 +19,37 @@ import kotlin.time.Duration
 abstract class ChapterDao {
 
     @Transaction
-    @Query("SELECT * FROM chapters WHERE id = :id")
+    @Query("""
+        SELECT * 
+        FROM chapters 
+        WHERE id = :id
+    """)
     abstract fun chapter(id: ChapterInfoId): Flow<ChapterWithProgress>
 
     @Transaction
-    @Query("SELECT * FROM chapters WHERE bookInfoId = :bookId ORDER BY `index` ASC")
+    @Query("""
+        SELECT * 
+        FROM chapters 
+        WHERE bookInfoId = :bookId 
+        ORDER BY `index` ASC
+    """)
     abstract fun chaptersInBook(bookId: BookInfoId): Flow<List<ChapterWithProgress>>
 
     @Transaction
-    @Query("SELECT * FROM chapters WHERE bookInfoId = :bookId AND `index` >= :fromIndex ORDER BY `index` ASC")
+    @Query("""
+        SELECT * 
+        FROM chapters 
+        WHERE bookInfoId = :bookId 
+        AND `index` >= :fromIndex 
+        ORDER BY `index` ASC
+    """)
     abstract suspend fun chaptersFrom(bookId: BookInfoId, fromIndex: Int): List<ChapterWithProgress>
 
-    @Query("SELECT content FROM chapter_contents WHERE chapterId = :chapterId")
+    @Query("""
+        SELECT content 
+        FROM chapter_contents 
+        WHERE chapterId = :chapterId
+    """)
     abstract suspend fun chapterText(chapterId: ChapterInfoId): String?
 
     @Upsert
@@ -67,16 +86,31 @@ abstract class ChapterDao {
         )
     }
 
-    @Query("DELETE FROM chapters WHERE id = :chapterId")
+    @Query("""
+        DELETE FROM chapters 
+        WHERE id = :chapterId
+    """)
     abstract suspend fun deleteChapter(chapterId: ChapterInfoId)
 
-    @Query("UPDATE chapters SET isBookmarked = 1 WHERE id = :chapterId")
+    @Query("""
+        UPDATE chapters 
+        SET isBookmarked = 1 
+        WHERE id = :chapterId
+    """)
     abstract suspend fun bookmarkChapter(chapterId: ChapterInfoId)
 
-    @Query("UPDATE chapters SET isBookmarked = 0 WHERE id = :chapterId")
+    @Query("""
+        UPDATE chapters 
+        SET isBookmarked = 0 
+        WHERE id = :chapterId
+    """)
     abstract suspend fun unbookmarkChapter(chapterId: ChapterInfoId)
 
-    @Query("UPDATE chapters SET isBookmarked = NOT isBookmarked WHERE id = :chapterId")
+    @Query("""
+        UPDATE chapters 
+        SET isBookmarked = NOT isBookmarked 
+        WHERE id = :chapterId
+    """)
     abstract suspend fun toggleChapterBookmarked(chapterId: ChapterInfoId)
 
 }

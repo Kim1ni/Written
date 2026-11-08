@@ -3,8 +3,6 @@ package com.kmp.written.data.database.entities
 import androidx.compose.runtime.Immutable
 import androidx.room3.Embedded
 import androidx.room3.Relation
-import com.kmp.written.domain.player.models.PlayerChapter
-import com.kmp.written.domain.player.models.toPlayerChapter
 
 @Immutable
 class QueueItemWithDetails {
@@ -21,4 +19,3 @@ class QueueItemWithDetails {
     val chapterToBook: ChapterToBook?
         get() = chapterToBookList.firstOrNull()
 }
-

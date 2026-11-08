@@ -1,7 +1,8 @@
-package com.kmp.written.data.repositories
+package com.kmp.written.data.impl.repositories
 
 import com.kmp.written.data.database.daos.VoiceDao
 import com.kmp.written.data.database.entities.Voice
+import com.kmp.written.data.impl.downloader.OnnxMetadataInjector
 import com.kmp.written.domain.downloader.DownloadSpec
 import com.kmp.written.domain.downloader.DownloadState
 import com.kmp.written.domain.downloader.FileDownloader
@@ -102,7 +103,7 @@ class VoiceRepositoryImpl(
 
                     is DownloadState.Downloaded -> {
                         val downloadsRootDir = PlatformFile(state.destinationPath)
-                        com.kmp.written.data.downloader.OnnxMetadataInjector.processPiperModelDir(downloadsRootDir)
+                        OnnxMetadataInjector.processPiperModelDir(downloadsRootDir)
 
                         val downloadedModel = downloadsRootDir.resolve(MODEL_FILE_NAME)
                         val downloadedConfig = downloadsRootDir.resolve(CONFIG_FILE_NAME)

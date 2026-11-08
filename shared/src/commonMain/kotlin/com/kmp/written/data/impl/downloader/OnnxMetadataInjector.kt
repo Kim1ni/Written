@@ -1,4 +1,4 @@
-package com.kmp.written.data.downloader
+package com.kmp.written.data.impl.downloader
 
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.absolutePath
@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import kotlin.collections.iterator
 
 object OnnxMetadataInjector {
 

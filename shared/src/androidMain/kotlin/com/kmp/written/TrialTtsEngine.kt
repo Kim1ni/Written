@@ -2,7 +2,7 @@ package com.kmp.written
 
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
-import com.kmp.written.data.downloader.OnnxMetadataInjector
+import com.kmp.written.data.impl.downloader.OnnxMetadataInjector
 import com.kmp.written.domain.repositories.SettingsRepository
 import com.kmp.written.domain.repositories.VoiceRepository
 import com.kmp.written.domain.tts.TtsEngine
@@ -34,7 +34,6 @@ class TrialTtsEngine(
     override val isInitialized: Boolean
         get() = tts != null
 
-    @OptIn(ExperimentalResourceApi::class)
     override suspend fun initialize(): Unit = withContext(Dispatchers.IO) {
         if (isInitialized) return@withContext
 
