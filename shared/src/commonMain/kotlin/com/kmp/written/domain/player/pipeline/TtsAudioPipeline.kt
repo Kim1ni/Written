@@ -45,6 +45,12 @@ class TtsAudioPipeline(
     private val _totalDuration = MutableStateFlow(Duration.ZERO)
     val totalDuration: StateFlow<Duration> = _totalDuration.asStateFlow()
 
+    private val _sentencesList = MutableStateFlow<List<String>>(emptyList())
+    val sentencesList: StateFlow<List<String>> = _sentencesList.asStateFlow()
+
+    private val _currentSentenceIndex = MutableStateFlow(0)
+    val currentSentenceIndex: StateFlow<Int> = _currentSentenceIndex.asStateFlow()
+
     private var sentences: List<TimelineSentence> = emptyList()
 
     val isRunning: Boolean get() = job?.isActive == true
@@ -66,8 +72,10 @@ class TtsAudioPipeline(
             try {
                 val list = text.splitIntoTimelineSentences()
                 sentences = list
+                _sentencesList.value = list.map { it.text }
                 if (list.isEmpty()) {
                     _isPlaying.value = false
+                    _currentSentenceIndex.value = 0
                     onFinished()
                     return@launch
                 }
@@ -77,6 +85,7 @@ class TtsAudioPipeline(
                 _timeElapsed.value = positionMs.milliseconds
 
                 val startIdx = indexAt(list, positionMs)
+                _currentSentenceIndex.value = startIdx
 
                 if (!_isSeeking.value) {
                     onProgress(startIdx, positionMs, totalMs)
@@ -172,6 +181,7 @@ class TtsAudioPipeline(
                 val elapsedMs = sentenceStartMs + pcmToMs(off, rate)
                 _timeElapsed.value = elapsedMs.milliseconds
                 _totalDuration.value = totalDurationMs(sentences).milliseconds
+                _currentSentenceIndex.value = chunk.index
                 onProgress(chunk.index, elapsedMs, totalDurationMs(sentences))
             }
 
@@ -208,7 +218,13 @@ class TtsAudioPipeline(
         if (!preserveTime) {
             _timeElapsed.value = Duration.ZERO
             sentences = emptyList()
+            _sentencesList.value = emptyList()
+            _currentSentenceIndex.value = 0
         }
+    }
+
+    fun getSentenceStartMs(index: Int): Long {
+        return startOf(sentences, index)
     }
 
     fun onSeekingStarted() {

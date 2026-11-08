@@ -81,6 +81,17 @@ class PlayerViewModel(
         }
     }
 
+    fun seekToSentence(sentenceIndex: Int) {
+        chapterPlayer.seekToSentence(sentenceIndex)
+    }
+
+    fun toggleSpeed() {
+        val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f, 0.75f)
+        val currentSpeed = playerState.value.playbackSpeed
+        val nextIdx = (speeds.indexOfFirst { kotlin.math.abs(it - currentSpeed) < 0.05f } + 1) % speeds.size
+        chapterPlayer.setSpeed(speeds[nextIdx])
+    }
+
     fun toggleBookmark(chapterId: ChapterInfoId) {
         viewModelScope.launch {
             chapterRepository.toggleChapterBookmarked(chapterId)

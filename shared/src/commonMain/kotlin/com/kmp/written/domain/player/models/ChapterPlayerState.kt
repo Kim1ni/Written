@@ -12,4 +12,8 @@ data class ChapterPlayerState(
     val playbackVoice: VoiceInfo? = null,
     val timeElapsed: Duration = Duration.ZERO,
     val totalDuration: Duration = Duration.ZERO,
+    val sentences: List<String> = emptyList(),
+    val currentSentenceIndex: Int = 0,
+    val currentChapterIndex: Int = 0,
+    val totalChaptersInBook: Int = 1,
 )
