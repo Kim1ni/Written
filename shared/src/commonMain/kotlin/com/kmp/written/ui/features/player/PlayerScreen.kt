@@ -72,13 +72,20 @@ fun PlayerScreen(
     totalDuration: Duration = Duration.ZERO,
     selectedVoice: VoiceInfo? = null,
     voices: List<VoiceInfo> = emptyList(),
+    sentences: List<String> = emptyList(),
+    currentSentenceIndex: Int = 0,
+    currentChapterIndex: Int = 0,
+    totalChaptersCount: Int = 1,
+    playbackSpeed: Float = 1.0f,
     onSeek: (Float) -> Unit,
+    onSentenceClick: (Int) -> Unit = {},
     onPlayPauseClick: () -> Unit,
     onRewindClick: () -> Unit,
     onForwardClick: () -> Unit,
     onPreviousChapterClick: () -> Unit,
     onNextChapterClick: () -> Unit,
     onBookmarkToggle: () -> Unit,
+    onSpeedClick: () -> Unit = {},
     onVoiceSelect: (VoiceInfo) -> Unit = {},
     onVoiceDownload: (VoiceInfo) -> Unit = {},
     onCancelVoiceDownload: (VoiceInfo) -> Unit = {},
@@ -86,6 +93,7 @@ fun PlayerScreen(
     modifier: Modifier = Modifier
 ) {
     var showVoiceSheet by remember { mutableStateOf(false) }
+    var isTextViewMode by remember { mutableStateOf(false) }
 
     if (showVoiceSheet) {
         VoiceSelectionBottomSheet(
@@ -99,6 +107,30 @@ fun PlayerScreen(
             onCancelDownload = onCancelVoiceDownload,
             onDismiss = { showVoiceSheet = false }
         )
+    }
+
+    if (isTextViewMode) {
+        ChapterTextView(
+            chapterTitle = chapter?.title ?: "Chapter",
+            currentChapterIndex = currentChapterIndex,
+            totalChaptersCount = totalChaptersCount,
+            sentences = sentences,
+            currentSentenceIndex = currentSentenceIndex,
+            isPlaying = isPlaying,
+            progressFraction = progressFraction,
+            timeElapsed = timeElapsed,
+            totalDuration = totalDuration,
+            selectedVoiceName = selectedVoice?.name ?: "Voice",
+            playbackSpeed = playbackSpeed,
+            onSentenceClick = onSentenceClick,
+            onSeek = onSeek,
+            onPlayPauseClick = onPlayPauseClick,
+            onSpeedClick = onSpeedClick,
+            onVoiceClick = { showVoiceSheet = true },
+            onBackClick = { isTextViewMode = false },
+            modifier = modifier
+        )
+        return
     }
 
     Surface(
@@ -134,6 +166,14 @@ fun PlayerScreen(
                 )
 
                 Row {
+                    IconButton(onClick = { isTextViewMode = true }) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_list),
+                            contentDescription = "Chapter Text View",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
                     IconButton(onClick = { showVoiceSheet = true }) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_record_voice_order),

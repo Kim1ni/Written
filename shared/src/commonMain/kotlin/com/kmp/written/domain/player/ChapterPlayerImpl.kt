@@ -91,6 +91,9 @@ class ChapterPlayerImpl(
                     currentChapter?.duration ?: Duration.ZERO
                 }
 
+                val totalChapters = queue.size.coerceAtLeast(1)
+                val currentChapterIdx = currentChapter?.index ?: 0
+
                 ChapterPlayerState(
                     currentChapter = currentChapter,
                     queue = queue,
@@ -99,7 +102,11 @@ class ChapterPlayerImpl(
                     playbackVoice = selectedVoice,
                     timeElapsed = effectiveTimeElapsed,
                     totalDuration = effectiveTotalDuration,
-                    playbackSpeed = playbackSpeed
+                    playbackSpeed = playbackSpeed,
+                    sentences = audioTts.sentencesList.value,
+                    currentSentenceIndex = audioTts.currentSentenceIndex.value,
+                    currentChapterIndex = currentChapterIdx,
+                    totalChaptersInBook = totalChapters
                 )
             }.catch { error ->
                 logger.e(error) { "Error collecting player state inputs" }
@@ -365,6 +372,12 @@ class ChapterPlayerImpl(
                 onFinished = { next() }
             )
         }
+    }
+
+    override fun seekToSentence(sentenceIndex: Int) {
+        val startMs = audioTts.getSentenceStartMs(sentenceIndex)
+        logger.i { "seekToSentence($sentenceIndex) -> startMs: $startMs" }
+        onSeekingFinished(startMs.milliseconds)
     }
 
     override fun setVoice(voiceInfo: VoiceInfo) {
