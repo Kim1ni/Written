@@ -21,21 +21,15 @@ import io.github.yuroyami.kitepdf.PdfPage
 import io.github.yuroyami.kitepdf.core.KiteDocument
 import io.github.yuroyami.kitepdf.core.KiteOutlineItem
 import io.github.yuroyami.kitepdf.epub.EpubDocument
-import io.github.yuroyami.kitepdf.epub.EpubPage
-import io.github.yuroyami.kitepdf.skia.EpubPageRasterizer
-import io.github.yuroyami.kitepdf.skia.PdfPageRasterizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
 import kotlin.time.Duration
 import kotlin.time.measureTimedValue
 
 class ManualBookMetadataReaderImpl : BookMetadataReader {
 
     private val logger = Logger.withTag("ManualBookMetadataReaderImpl")
-
-    private var bookDoc: KiteDocument? = null
+    private var cachedDocument: Pair<String, KiteDocument>? = null
 
     override suspend fun getBookMetadata(
         bookId: BookInfoId,
@@ -43,25 +37,8 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
     ): BookMetadata = withContext(Dispatchers.IO) {
         logger.i { "[getBookMetadata] START -> bookId: ${bookId.value}, file: ${file.name}" }
 
-        val (bytes, readTime) = measureTimedValue { file.readBytes() }
-        logger.i { "[getBookMetadata] Read ${bytes.size} bytes in ${readTime.inWholeMilliseconds}ms" }
-
-        val extension = file.extension.lowercase()
-        val format = when (extension) {
-            "epub" -> BookFormat.EPUB
-            else -> BookFormat.PDF
-        }
-        logger.i { "[getBookMetadata] Format resolved as: $format (extension: $extension)" }
-
-        val (doc, openTime) = measureTimedValue {
-            when (format) {
-                BookFormat.EPUB -> EpubDocument.open(bytes)
-                BookFormat.PDF -> PdfDocument.open(bytes)
-            }
-        }
-        logger.i { "[getBookMetadata] Document opened in ${openTime.inWholeMilliseconds}ms" }
-
-        bookDoc = doc
+        val path = file.absolutePath()
+        val doc = getOrOpenCachedDoc(file)
 
         val cleanTitle = doc.metadata.title?.takeIf { it.isNotBlank() }
             ?: file.name.substringBeforeLast(".")
@@ -81,6 +58,8 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
         }
         logger.i { "[getBookMetadata] Cover extracted to: '$coverPath' in ${coverTime.inWholeMilliseconds}ms" }
 
+        val format = resolveFormat(file)
+
         val metadata = BookMetadata(
             title = cleanTitle,
             authors = authors,
@@ -89,7 +68,7 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
             pageCount = pageCount,
             language = language,
             coverPath = coverPath,
-            filePath = file.absolutePath()
+            filePath = path
         )
         logger.i { "[getBookMetadata] FINISHED -> $metadata" }
         metadata
@@ -101,50 +80,44 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
     ): List<ChapterInfo> = withContext(Dispatchers.IO) {
         logger.i { "[getBookChapters] START -> bookId: ${bookId.value}, file: ${file.name}" }
 
-        val (bytes, readTime) = measureTimedValue { file.readBytes() }
-        logger.i { "[getBookChapters] Read ${bytes.size} bytes in ${readTime.inWholeMilliseconds}ms" }
+        val doc = getOrOpenCachedDoc(file)
 
-        val format = when (file.extension.lowercase()) {
-            "epub" -> BookFormat.EPUB
-            else -> BookFormat.PDF
+        val totalPages = doc.pageCount
+        if (totalPages == 0) {
+            logger.w { "[getBookChapters] Document has 0 pages, returning no chapters" }
+            cachedDocument = null
+            return@withContext emptyList()
         }
+        val lastPage = totalPages - 1
 
-        val (doc, openTime) = measureTimedValue {
-            when (format) {
-                BookFormat.EPUB -> EpubDocument.open(bytes)
-                BookFormat.PDF -> PdfDocument.open(bytes)
-            }
-        }
-        logger.i { "[getBookChapters] Document opened in ${openTime.inWholeMilliseconds}ms" }
-
-        bookDoc = doc
         val (outline, outlineTime) = measureTimedValue { doc.outline }
         logger.i { "[getBookChapters] Fetched outline in ${outlineTime.inWholeMilliseconds}ms -> ${outline.size} root entries" }
 
-        if (outline.isNotEmpty()) {
-            val flattenedItems = flattenOutline(outline)
+        val chapters = if (outline.isNotEmpty()) {
+            val flattenedItems = flattenOutline(doc, outline)
             logger.i { "[getBookChapters] Flattened outline contains ${flattenedItems.size} chapter entries" }
 
-            val (totalPages, totalPagesTime) = measureTimedValue { doc.pageCount }
-            logger.i { "[getBookChapters] Evaluated total pages: $totalPages in ${totalPagesTime.inWholeMilliseconds}ms" }
-
-            val chapters = mutableListOf<ChapterInfo>()
+            val result = mutableListOf<ChapterInfo>()
 
             for (i in flattenedItems.indices) {
                 val (item, depth) = flattenedItems[i]
-                val startPage = resolveStartPage(item)
-                val nextStartPage = flattenedItems.getOrNull(i + 1)?.let { resolveStartPage(item) } ?: totalPages
 
-                val endPage = if (nextStartPage > startPage) nextStartPage else startPage + 1
+                val startPage = resolveStartPage(doc, item).coerceIn(0, lastPage)
 
-                logger.d { "[getBookChapters] Chapter $i ('${item.title}'): page range $startPage..$endPage (depth $depth)" }
+                // Inclusive end: the page before the next chapter starts, or the last page.
+                val nextStartPage = flattenedItems.getOrNull(i + 1)
+                    ?.let { resolveStartPage(doc, it.first) }
+                    ?: totalPages
+                val endPage = (nextStartPage - 1).coerceIn(startPage, lastPage)
+
+                logger.d { "[getBookChapters] Chapter $i ('${item.title}'): pages $startPage..$endPage inclusive (depth $depth)" }
 
                 val (chapterText, textTime) = measureTimedValue {
                     extractTextForRange(doc, startPage, endPage)
                 }
                 logger.d { "[getBookChapters] Chapter $i text extracted (${chapterText.length} chars) in ${textTime.inWholeMilliseconds}ms" }
 
-                chapters.add(
+                result.add(
                     ChapterInfo(
                         id = ChapterInfoId("ch-${ChapterInfoId.generate()}"),
                         bookInfoId = bookId,
@@ -162,15 +135,13 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
                     )
                 )
             }
-            logger.i { "[getBookChapters] FINISHED -> Extracted ${chapters.size} chapters from outline" }
-            chapters
+            logger.i { "[getBookChapters] FINISHED -> Extracted ${result.size} chapters from outline" }
+            result
         } else {
             logger.w { "[getBookChapters] No document outline found for ${file.name}. Creating fallback full-text chapter." }
-            val (totalPages, totalPagesTime) = measureTimedValue { doc.pageCount }
-            logger.i { "[getBookChapters] Evaluated total pages: $totalPages in ${totalPagesTime.inWholeMilliseconds}ms" }
 
             val (fullText, textTime) = measureTimedValue {
-                extractTextForRange(doc, 0, (totalPages - 1).coerceAtLeast(0))
+                extractTextForRange(doc, 0, lastPage)
             }
             logger.i { "[getBookChapters] Extracted fallback full text (${fullText.length} chars) in ${textTime.inWholeMilliseconds}ms" }
 
@@ -179,7 +150,7 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
                     id = ChapterInfoId("ch-${ChapterInfoId.generate()}"),
                     bookInfoId = bookId,
                     sourceStartPage = 0,
-                    sourceEndPage = (totalPages - 1).coerceAtLeast(0),
+                    sourceEndPage = lastPage,
                     depth = 0,
                     index = 0,
                     title = file.name.substringBeforeLast("."),
@@ -194,7 +165,40 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
             logger.i { "[getBookChapters] FINISHED -> Created 1 fallback chapter" }
             fallbackChapter
         }
+
+        cachedDocument = null
+        chapters
     }
+
+    private suspend fun getOrOpenCachedDoc(file: PlatformFile): KiteDocument {
+        val path = file.absolutePath()
+        val cached = cachedDocument
+        if (cached != null && cached.first == path) {
+            return cached.second
+        }
+
+        val (bytes, readTime) = measureTimedValue { file.readBytes() }
+        logger.i { "[getOrOpenCachedDoc] Read ${bytes.size} bytes in ${readTime.inWholeMilliseconds}ms" }
+
+        val format = resolveFormat(file)
+        val (openedDoc, openTime) = measureTimedValue { openDocument(format, bytes) }
+        logger.i { "[getOrOpenCachedDoc] Document opened in ${openTime.inWholeMilliseconds}ms" }
+
+        cachedDocument = path to openedDoc
+        return openedDoc
+    }
+
+    private fun resolveFormat(file: PlatformFile): BookFormat =
+        when (file.extension.lowercase()) {
+            "epub" -> BookFormat.EPUB
+            else -> BookFormat.PDF
+        }
+
+    private fun openDocument(format: BookFormat, bytes: ByteArray): KiteDocument =
+        when (format) {
+            BookFormat.EPUB -> EpubDocument.open(bytes)
+            BookFormat.PDF -> PdfDocument.open(bytes)
+        }
 
     private suspend fun extractAndSaveCover(bookId: BookInfoId, doc: KiteDocument): String? {
         logger.i { "[extractAndSaveCover] START for bookId: ${bookId.value}" }
@@ -203,34 +207,19 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
                 logger.w { "[extractAndSaveCover] Document pageCount is 0, returning null" }
                 return null
             }
-            val firstPage = doc.pages[0]
-            logger.d { "[extractAndSaveCover] Loading content for page 0..." }
-            val (_, loadTime) = measureTimedValue { firstPage.loadContent() }
-            logger.d { "[extractAndSaveCover] Page 0 content loaded in ${loadTime.inWholeMilliseconds}ms" }
 
-            val (skiaImage: Image?, renderTime) = measureTimedValue {
-                when (doc) {
-                    is PdfDocument -> PdfPageRasterizer.renderToImage(firstPage as PdfPage)
-                    is EpubDocument -> EpubPageRasterizer.renderToImage(firstPage as EpubPage)
-                    else -> null
-                }
-            }
-            if (skiaImage == null) {
-                logger.w { "[extractAndSaveCover] Failed to rasterize page 0 image (skiaImage is null)" }
+            val (pngBytes, renderTime) = measureTimedValue { renderCoverPng(doc) }
+            if (pngBytes == null || pngBytes.isEmpty()) {
+                logger.w { "[extractAndSaveCover] renderCoverPng returned null or empty bytes" }
                 return null
             }
-            logger.d { "[extractAndSaveCover] Page 0 rasterized (${skiaImage.width}x${skiaImage.height}) in ${renderTime.inWholeMilliseconds}ms" }
-
-            val pngData = skiaImage.encodeToData(EncodedImageFormat.PNG) ?: run {
-                logger.w { "[extractAndSaveCover] Failed to encode image to PNG" }
-                return null
-            }
+            logger.d { "[extractAndSaveCover] Cover rendered (${pngBytes.size} bytes) in ${renderTime.inWholeMilliseconds}ms" }
 
             val fileName = "cover_image_${bookId.value}.png"
             val targetFile = FileKit.cacheDir.resolve(fileName)
-            targetFile.write(pngData.bytes)
+            targetFile.write(pngBytes)
             val path = targetFile.absolutePath()
-            logger.i { "[extractAndSaveCover] Cover saved (${pngData.bytes.size} bytes) to path: $path" }
+            logger.i { "[extractAndSaveCover] Cover saved to path: $path" }
             path
         } catch (t: Throwable) {
             logger.e(t) { "[extractAndSaveCover] Failed to extract/save cover image for bookId: ${bookId.value}" }
@@ -239,28 +228,28 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
     }
 
     private fun flattenOutline(
+        doc: KiteDocument,
         items: List<KiteOutlineItem>,
         currentDepth: Int = 0
     ): List<Pair<KiteOutlineItem, Int>> {
         val result = mutableListOf<Pair<KiteOutlineItem, Int>>()
         for (item in items) {
-            logger.d { "[flattenOutline] Found outline item: '${item.title}' at depth $currentDepth (pageIndex: ${resolveStartPage(item)})" }
+            logger.d { "[flattenOutline] Found outline item: '${item.title}' at depth $currentDepth (pageIndex: ${resolveStartPage(doc, item)})" }
             result.add(item to currentDepth)
             if (item.children.isNotEmpty()) {
-                result.addAll(flattenOutline(item.children, currentDepth + 1))
+                result.addAll(flattenOutline(doc, item.children, currentDepth + 1))
             }
         }
         return result
     }
 
-    private fun resolveStartPage(item: KiteOutlineItem): Int {
-        val document = bookDoc!!
+    private fun resolveStartPage(doc: KiteDocument, item: KiteOutlineItem): Int {
         item.pageIndex?.let { return it }
         item.target?.chapter?.let { chapterIndex ->
-            if (chapterIndex in 0 until document.chapterCount) {
+            if (chapterIndex in 0 until doc.chapterCount) {
                 var sum = 0
                 for (c in 0 until chapterIndex) {
-                    sum += document.pageCountIn(c)
+                    sum += doc.pageCountIn(c)
                 }
                 return sum
             }
@@ -268,18 +257,27 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
         return 0
     }
 
-    private suspend fun extractTextForRange(doc: KiteDocument, startPage: Int, endPage: Int): String = withContext(Dispatchers.Default) {
-        return@withContext try {
-            val sb = StringBuilder()
-            val from = startPage.coerceIn(0, doc.pageCount - 1)
-            val to = endPage.coerceIn(from, doc.pageCount - 1)
-            logger.d { "[extractTextForRange] Extracting text for pages $from to $to..." }
+    /** Extracts text for pages [startPage]..[endPage], both inclusive. */
+    private suspend fun extractTextForRange(
+        doc: KiteDocument,
+        startPage: Int,
+        endPage: Int
+    ): String = withContext(Dispatchers.Default) {
+        val pageCount = doc.pageCount
+        if (pageCount == 0) return@withContext ""
 
+        try {
+            val from = startPage.coerceIn(0, pageCount - 1)
+            val to = endPage.coerceIn(from, pageCount - 1)
+            logger.d { "[extractTextForRange] Extracting text for pages $from..$to (inclusive)" }
+
+            val sb = StringBuilder()
             for (p in from..to) {
                 val page = doc.pages[p]
-                val (_, loadTime) = measureTimedValue { page.loadContent() }
-                val text = page.textContent()?.plainText ?: ""
-                logger.v { "[extractTextForRange] Page $p loaded in ${loadTime.inWholeMilliseconds}ms -> ${text.length} chars" }
+                page.loadContent()
+                val text = (page as? PdfPage)?.extractText()
+                    ?: page.textContent()?.plainText
+                    ?: ""
                 if (text.isNotBlank()) {
                     if (sb.isNotEmpty()) sb.append("\n\n")
                     sb.append(text)

@@ -18,16 +18,10 @@ import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.resolve
 import io.github.vinceglb.filekit.write
 import io.github.yuroyami.kitepdf.PdfDocument
-import io.github.yuroyami.kitepdf.PdfPage
 import io.github.yuroyami.kitepdf.core.KiteDocument
 import io.github.yuroyami.kitepdf.epub.EpubDocument
-import io.github.yuroyami.kitepdf.epub.EpubPage
-import io.github.yuroyami.kitepdf.skia.EpubPageRasterizer
-import io.github.yuroyami.kitepdf.skia.PdfPageRasterizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
 
 @LLMDescription("Tools for retrieving metadata and structure from an imported book document")
 class BookMetadataToolset(
@@ -48,22 +42,6 @@ class BookMetadataToolset(
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .take(count)
-    }
-
-    private fun getCoverImage(document: KiteDocument): Image? {
-        return try {
-            if (document.pageCount > 0) {
-                val firstPage = document.pages[0]
-                firstPage.loadContent()
-                when (document) {
-                    is PdfDocument -> PdfPageRasterizer.renderToImage(firstPage as PdfPage)
-                    is EpubDocument -> EpubPageRasterizer.renderToImage(firstPage as EpubPage)
-                    else -> null
-                }
-            } else null
-        } catch (t: Throwable) {
-            null
-        }
     }
 
     private suspend fun getOrOpenDocument(): KiteDocument {
@@ -90,19 +68,6 @@ class BookMetadataToolset(
         pageTextCache[pageIndex] = text
         return text
     }
-
-    suspend fun storeCoverImage(bookId: BookInfoId, image: Image): String {
-        val pngBytes = image.encodeToData(
-            EncodedImageFormat.PNG,
-        ) ?: throw IllegalArgumentException("Unable to encode cover image.")
-
-        val coverFileName = "cover_image_${bookId.value}.png"
-
-        val targetFile = FileKit.cacheDir.resolve(coverFileName)
-        targetFile.write(pngBytes.bytes)
-        return targetFile.absolutePath()
-    }
-
 
     private fun Throwable.toErrorMessage(): String {
         return "Error: ${this.message}, caused by ${this.cause}"
@@ -280,8 +245,12 @@ class BookMetadataToolset(
         runCatchingSafely {
             val doc = getOrOpenDocument()
 
-            val coverImage = getCoverImage(doc) ?: error { "Cover image extraction is not supported for this platform" }
-            val coverPath = storeCoverImage(BookInfoId(id), coverImage)
+            val pngBytes = renderCoverPng(doc) ?: error("Cover image extraction failed for this document")
+            val coverFileName = "cover_image_$id.png"
+
+            val targetFile = FileKit.cacheDir.resolve(coverFileName)
+            targetFile.write(pngBytes)
+            val coverPath = targetFile.absolutePath()
 
             "Cover image path: $coverPath"
         }

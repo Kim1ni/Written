@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 
@@ -28,7 +29,7 @@ class PlaybackService : MediaSessionService(), KoinComponent {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val mediaButtonPreferences = listOf(
+        val mediaButtonPreferences = ImmutableList.of(
             CommandButton.Builder(CommandButton.ICON_PREVIOUS)
                 .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
                 .setSlots(CommandButton.SLOT_BACK_SECONDARY)

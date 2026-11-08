@@ -74,7 +74,6 @@ kotlin {
 
             implementation(libs.kitepdf)
             implementation(libs.kitepdf.native.renderer)
-            implementation(libs.kitepdf.skia.renderer)
 
             implementation(project.dependencies.platform(libs.koin.bom))
             api(libs.koin.core)
