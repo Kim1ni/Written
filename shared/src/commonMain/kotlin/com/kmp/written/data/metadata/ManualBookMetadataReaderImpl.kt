@@ -35,6 +35,8 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
 
     private val logger = Logger.withTag("ManualBookMetadataReaderImpl")
 
+    private var bookDoc: KiteDocument? = null
+
     override suspend fun getBookMetadata(
         bookId: BookInfoId,
         file: PlatformFile
@@ -58,6 +60,8 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
             }
         }
         logger.i { "[getBookMetadata] Document opened in ${openTime.inWholeMilliseconds}ms" }
+
+        bookDoc = doc
 
         val cleanTitle = doc.metadata.title?.takeIf { it.isNotBlank() }
             ?: file.name.substringBeforeLast(".")
@@ -113,6 +117,7 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
         }
         logger.i { "[getBookChapters] Document opened in ${openTime.inWholeMilliseconds}ms" }
 
+        bookDoc = doc
         val (outline, outlineTime) = measureTimedValue { doc.outline }
         logger.i { "[getBookChapters] Fetched outline in ${outlineTime.inWholeMilliseconds}ms -> ${outline.size} root entries" }
 
@@ -127,13 +132,10 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
 
             for (i in flattenedItems.indices) {
                 val (item, depth) = flattenedItems[i]
-                val startPage = (item.pageIndex ?: 0).coerceIn(0, (totalPages - 1).coerceAtLeast(0))
-                val nextStartPage = if (i + 1 < flattenedItems.size) {
-                    (flattenedItems[i + 1].first.pageIndex ?: totalPages).coerceIn(startPage, totalPages)
-                } else {
-                    totalPages
-                }
-                val endPage = (nextStartPage - 1).coerceAtLeast(startPage)
+                val startPage = resolveStartPage(item)
+                val nextStartPage = flattenedItems.getOrNull(i + 1)?.let { resolveStartPage(item) } ?: totalPages
+
+                val endPage = if (nextStartPage > startPage) nextStartPage else startPage + 1
 
                 logger.d { "[getBookChapters] Chapter $i ('${item.title}'): page range $startPage..$endPage (depth $depth)" }
 
@@ -144,7 +146,7 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
 
                 chapters.add(
                     ChapterInfo(
-                        id = ChapterInfoId("ch-$i"),
+                        id = ChapterInfoId("ch-${ChapterInfoId.generate()}"),
                         bookInfoId = bookId,
                         sourceStartPage = startPage,
                         sourceEndPage = endPage,
@@ -174,14 +176,14 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
 
             val fallbackChapter = listOf(
                 ChapterInfo(
-                    id = ChapterInfoId("ch-0"),
+                    id = ChapterInfoId("ch-${ChapterInfoId.generate()}"),
                     bookInfoId = bookId,
                     sourceStartPage = 0,
                     sourceEndPage = (totalPages - 1).coerceAtLeast(0),
                     depth = 0,
                     index = 0,
                     title = file.name.substringBeforeLast("."),
-                    summary = "",
+                    summary = fullText.take(3000),
                     content = fullText,
                     lastPlayedSentenceIndex = 0,
                     playedDuration = Duration.ZERO,
@@ -242,7 +244,7 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
     ): List<Pair<KiteOutlineItem, Int>> {
         val result = mutableListOf<Pair<KiteOutlineItem, Int>>()
         for (item in items) {
-            logger.d { "[flattenOutline] Found outline item: '${item.title}' at depth $currentDepth (pageIndex: ${item.pageIndex})" }
+            logger.d { "[flattenOutline] Found outline item: '${item.title}' at depth $currentDepth (pageIndex: ${resolveStartPage(item)})" }
             result.add(item to currentDepth)
             if (item.children.isNotEmpty()) {
                 result.addAll(flattenOutline(item.children, currentDepth + 1))
@@ -251,8 +253,23 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
         return result
     }
 
-    private fun extractTextForRange(doc: KiteDocument, startPage: Int, endPage: Int): String {
-        return try {
+    private fun resolveStartPage(item: KiteOutlineItem): Int {
+        val document = bookDoc!!
+        item.pageIndex?.let { return it }
+        item.target?.chapter?.let { chapterIndex ->
+            if (chapterIndex in 0 until document.chapterCount) {
+                var sum = 0
+                for (c in 0 until chapterIndex) {
+                    sum += document.pageCountIn(c)
+                }
+                return sum
+            }
+        }
+        return 0
+    }
+
+    private suspend fun extractTextForRange(doc: KiteDocument, startPage: Int, endPage: Int): String = withContext(Dispatchers.Default) {
+        return@withContext try {
             val sb = StringBuilder()
             val from = startPage.coerceIn(0, doc.pageCount - 1)
             val to = endPage.coerceIn(from, doc.pageCount - 1)
