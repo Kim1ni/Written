@@ -10,7 +10,6 @@ import com.kmp.written.domain.player.pipeline.TtsAudioPipeline
 import com.kmp.written.domain.repositories.ChapterRepository
 import com.kmp.written.domain.repositories.QueueRepository
 import com.kmp.written.domain.repositories.SettingsRepository
-import com.kmp.written.domain.tts.models.TtsConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,7 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.time.Duration
@@ -69,6 +67,18 @@ class ChapterPlayerImpl(
 
     init {
         coroutineScope.launch {
+            // Grouped so the sentence flows are real inputs (not read via .value inside the
+            // transform) while staying within the 8-flow combine above.
+            val settings = combine(
+                settingsRepository.getSpeed(),
+                settingsRepository.getVoice()
+            ) { speed, voice -> speed to voice }
+
+            val sentenceInfo = combine(
+                audioTts.sentencesList,
+                audioTts.currentSentenceIndex
+            ) { sentences, index -> sentences to index }
+
             combine(
                 queueRepository.peek(),
                 queueRepository.observeQueue(),
@@ -76,9 +86,12 @@ class ChapterPlayerImpl(
                 audioTts.isSeeking,
                 audioTts.timeElapsed,
                 audioTts.totalDuration,
-                settingsRepository.getSpeed(),
-                settingsRepository.getVoice()
-            ) { currentChapter, queue, isPlaying, isSeeking, timeElapsed, totalDuration, playbackSpeed, selectedVoice ->
+                settings,
+                sentenceInfo
+            ) { currentChapter, queue, isPlaying, isSeeking, timeElapsed, totalDuration, settingsPair, sentencePair ->
+                val (playbackSpeed, selectedVoice) = settingsPair
+                val (sentences, sentenceIndex) = sentencePair
+
                 val effectiveTimeElapsed = if (isPlaying || isSeeking || timeElapsed > Duration.ZERO) {
                     timeElapsed
                 } else {
@@ -91,9 +104,6 @@ class ChapterPlayerImpl(
                     currentChapter?.duration ?: Duration.ZERO
                 }
 
-                val totalChapters = queue.size.coerceAtLeast(1)
-                val currentChapterIdx = currentChapter?.index ?: 0
-
                 ChapterPlayerState(
                     currentChapter = currentChapter,
                     queue = queue,
@@ -103,10 +113,10 @@ class ChapterPlayerImpl(
                     timeElapsed = effectiveTimeElapsed,
                     totalDuration = effectiveTotalDuration,
                     playbackSpeed = playbackSpeed,
-                    sentences = audioTts.sentencesList.value,
-                    currentSentenceIndex = audioTts.currentSentenceIndex.value,
-                    currentChapterIndex = currentChapterIdx,
-                    totalChaptersInBook = totalChapters
+                    sentences = sentences,
+                    currentSentenceIndex = sentenceIndex,
+                    currentChapterIndex = currentChapter?.index ?: 0,
+                    totalChaptersInBook = queue.size.coerceAtLeast(1)
                 )
             }.catch { error ->
                 logger.e(error) { "Error collecting player state inputs" }
@@ -136,6 +146,39 @@ class ChapterPlayerImpl(
                     totalMs = totalMs
                 )
             }
+        }
+    }
+
+    /**
+     * The single place that starts the pipeline for a chapter. Every entry point
+     * (play, next, previous, seek) goes through here so progress persistence,
+     * auto-advance and error handling stay identical.
+     */
+    private fun startChapter(
+        chapter: PlayerChapter,
+        positionMs: Long,
+        keepPaused: Boolean = false,
+    ) {
+        coroutineScope.launch {
+            val chapterText = chapterRepository.chapterText(chapter.uid)
+            logger.i { "Starting '${chapter.title}' (${chapterText.length} chars) at ${positionMs}ms, keepPaused=$keepPaused" }
+
+            audioTts.playText(
+                scope = coroutineScope,
+                text = chapterText,
+                positionMs = positionMs,
+                keepPaused = keepPaused,
+                onProgress = { sentenceIndex, pos, totalMs ->
+                    persistProgressThrottled(chapter.uid, sentenceIndex, pos, totalMs)
+                },
+                onFinished = {
+                    logger.i { "Playback finished for '${chapter.title}'. Advancing..." }
+                    next()
+                },
+                onError = { error ->
+                    logger.e(error) { "Playback failed for '${chapter.title}'" }
+                }
+            )
         }
     }
 
@@ -169,32 +212,20 @@ class ChapterPlayerImpl(
             audioTts.resume()
             return
         }
+
         val currentChapter = currentState.currentChapter ?: run {
             logger.w { "play() called but currentChapter is null" }
             return
         }
-        coroutineScope.launch {
-            val chapterText = chapterRepository.chapterText(currentChapter.uid)
-            val voice = currentState.playbackVoice ?: throw VoiceUnavailable()
-            val speed = currentState.playbackSpeed
-            val config = TtsConfig(voice, speed)
 
-            logger.i { "Starting playback for chapter: '${currentChapter.title}' (${chapterText.length} chars) with voice '${voice.name}' @ ${speed}x" }
-
-            audioTts.playText(
-                scope = coroutineScope,
-                text = chapterText,
-                positionMs = _playerState.value.timeElapsed.inWholeMilliseconds,
-                config = config,
-                onProgress = { sentenceIndex, positionMs, totalMs ->
-                    persistProgressThrottled(currentChapter.uid, sentenceIndex, positionMs, totalMs)
-                },
-                onFinished = {
-                    logger.i { "Playback finished for chapter '${currentChapter.title}'. Advancing to next..." }
-                    next()
-                }
-            )
+        // Previously this threw inside a launch with no handler, which crashes on Android.
+        val voice = currentState.playbackVoice ?: run {
+            logger.w { "play() called but no voice is available" }
+            return
         }
+
+        logger.i { "Playing '${currentChapter.title}' with voice '${voice.name}' @ ${currentState.playbackSpeed}x" }
+        startChapter(currentChapter, currentState.timeElapsed.inWholeMilliseconds)
     }
 
     override fun play(chapter: PlayerChapter) {
@@ -221,31 +252,8 @@ class ChapterPlayerImpl(
         if (chapters.isEmpty()) return
 
         coroutineScope.launch {
-            val currentState = _playerState.value
-
             queueRepository.enqueue(chapters)
-            val targetChapter = chapters.first()
-            val chapterText = chapterRepository.chapterText(targetChapter.uid)
-
-            val voice = currentState.playbackVoice ?: throw VoiceUnavailable()
-            val speed = currentState.playbackSpeed
-            val config = TtsConfig(voice, speed)
-
-            logger.i { "Playing first chapter in list: '${targetChapter.title}' (${chapterText.length} chars)" }
-
-            audioTts.playText(
-                scope = coroutineScope,
-                text = chapterText,
-                positionMs = 0L,
-                config = config,
-                onProgress = { sentenceIndex, positionMs, totalMs ->
-                    persistProgressThrottled(targetChapter.uid, sentenceIndex, positionMs, totalMs)
-                },
-                onFinished = {
-                    logger.i { "Playback finished for target chapter '${targetChapter.title}'. Advancing..." }
-                    next()
-                }
-            )
+            startChapter(chapters.first(), positionMs = 0L)
         }
     }
 
@@ -262,27 +270,10 @@ class ChapterPlayerImpl(
     override fun next() {
         logger.i { "next() called" }
         coroutineScope.launch {
-            val currentState = _playerState.value
-
             val nextChapter = queueRepository.stepNext()
             if (nextChapter != null) {
                 logger.i { "Stepped to next chapter in queue: '${nextChapter.title}'" }
-                val chapterText = chapterRepository.chapterText(nextChapter.uid)
-
-                val voice = currentState.playbackVoice ?: throw VoiceUnavailable()
-                val speed = currentState.playbackSpeed
-                val config = TtsConfig(voice, speed)
-
-                audioTts.playText(
-                    scope = coroutineScope,
-                    text = chapterText,
-                    positionMs = 0L,
-                    config = config,
-                    onProgress = { sentenceIndex, positionMs, totalMs ->
-                        persistProgressThrottled(nextChapter.uid, sentenceIndex, positionMs, totalMs)
-                    },
-                    onFinished = { next() }
-                )
+                startChapter(nextChapter, positionMs = 0L)
             } else {
                 logger.i { "No next chapter in queue. Stopping playback." }
                 stop()
@@ -302,22 +293,7 @@ class ChapterPlayerImpl(
                 val previousChapter = queueRepository.stepPrevious()
                 if (previousChapter != null) {
                     logger.i { "Stepped to previous chapter in queue: '${previousChapter.title}'" }
-                    val chapterText = chapterRepository.chapterText(previousChapter.uid)
-
-                    val voice = currentState.playbackVoice ?: throw VoiceUnavailable()
-                    val speed = currentState.playbackSpeed
-                    val config = TtsConfig(voice, speed)
-
-                    audioTts.playText(
-                        scope = coroutineScope,
-                        text = chapterText,
-                        positionMs = 0L,
-                        config = config,
-                        onProgress = { sentenceIndex, positionMs, totalMs ->
-                            persistProgressThrottled(previousChapter.uid, sentenceIndex, positionMs, totalMs)
-                        },
-                        onFinished = { next() }
-                    )
+                    startChapter(previousChapter, positionMs = 0L)
                 } else {
                     logger.i { "No previous chapter. Rewinding current chapter to 0s." }
                     onSeekingFinished(Duration.ZERO)
@@ -327,8 +303,10 @@ class ChapterPlayerImpl(
     }
 
     override fun advanceBy(duration: Duration) {
-        val currentMs = _playerState.value.timeElapsed.inWholeMilliseconds
-        val targetMs = (currentMs + duration.inWholeMilliseconds).coerceAtMost(_playerState.value.totalDuration.inWholeMilliseconds)
+        val state = _playerState.value
+        val currentMs = state.timeElapsed.inWholeMilliseconds
+        val targetMs = (currentMs + duration.inWholeMilliseconds)
+            .coerceAtMost(state.totalDuration.inWholeMilliseconds)
         logger.i { "advanceBy($duration) -> current: ${currentMs}ms, target: ${targetMs}ms" }
         onSeekingFinished(targetMs.milliseconds)
     }
@@ -346,32 +324,23 @@ class ChapterPlayerImpl(
     }
 
     override fun onSeekingFinished(duration: Duration) {
-        logger.i { "onSeekingFinished(duration: ${duration}) called" }
-        audioTts.onSeekingFinished()
-        val playerState = _playerState.value
-        val currentChapter = playerState.currentChapter ?: run {
+        logger.i { "onSeekingFinished(duration: $duration) called" }
+        val currentChapter = _playerState.value.currentChapter ?: run {
             logger.w { "onSeekingFinished called but currentChapter is null" }
+            // Nothing to restart, so playText() won't clear the flag. Do it here.
+            audioTts.onSeekingFinished()
             return
         }
-        coroutineScope.launch {
-            val chapterText = chapterRepository.chapterText(currentChapter.uid)
-            val voice = settingsRepository.getVoice().first()
-            val speed = settingsRepository.getSpeed().first()
-            val config = TtsConfig(voice, speed)
 
-            logger.i { "Seeking finished to ${duration.inWholeMilliseconds}ms for chapter '${currentChapter.title}'" }
-
-            audioTts.playText(
-                scope = coroutineScope,
-                text = chapterText,
-                positionMs = duration.inWholeMilliseconds,
-                config = config,
-                onProgress = { sentenceIndex, positionMs, totalMs ->
-                    persistProgressThrottled(currentChapter.uid, sentenceIndex, positionMs, totalMs)
-                },
-                onFinished = { next() }
-            )
-        }
+        // NOTE: we do NOT call audioTts.onSeekingFinished() here. playText() clears the flag
+        // itself right after raising its buffering flag, so isSeeking stays true through the
+        // chapter text load instead of flickering false.
+        startChapter(
+            chapter = currentChapter,
+            positionMs = duration.inWholeMilliseconds,
+            // Seeking while paused stays paused. Remove this line to make seeks resume playback.
+            keepPaused = audioTts.isPaused.value,
+        )
     }
 
     override fun seekToSentence(sentenceIndex: Int) {
@@ -413,5 +382,3 @@ class ChapterPlayerImpl(
         coroutineScope.cancel()
     }
 }
-
-private class VoiceUnavailable : Exception("Voice not available")

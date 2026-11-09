@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface QueueRepository {
 
-    val isEmpty: Boolean
+    suspend fun isEmpty(): Boolean
 
     /**
      * Current index pointer in the queue

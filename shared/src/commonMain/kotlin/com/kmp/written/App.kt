@@ -190,6 +190,7 @@ fun App() {
                     book = book,
                     chapter = currentChapter,
                     isPlaying = playerState.isPlaying,
+                    isSeeking = playerState.isSeeking,
                     progressFraction = progressFraction,
                     timeElapsed = playerState.timeElapsed,
                     totalDuration = playerState.totalDuration,
@@ -252,6 +253,7 @@ fun App() {
                             book = activeBook,
                             chapterTitle = playingChapter?.title ?: "Chapter 1",
                             isPlaying = playerState.isPlaying,
+                            isSeeking = playerState.isSeeking,
                             onPlayPauseClick = { playerViewModel.togglePlayPause() },
                             onRewindClick = { playerViewModel.rewind10s() },
                             onBarClick = {

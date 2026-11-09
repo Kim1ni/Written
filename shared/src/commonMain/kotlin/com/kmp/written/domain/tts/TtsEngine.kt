@@ -1,6 +1,6 @@
 package com.kmp.written.domain.tts
 
-import com.kmp.written.domain.tts.models.TtsConfig
+import kotlinx.coroutines.flow.StateFlow
 
 interface TtsEngine {
 
@@ -10,18 +10,22 @@ interface TtsEngine {
     val isInitialized: Boolean
 
     /**
-     * Initialize model for Tts generation
+     * Emits true when the engine is loading libraries, downloading, or initializing voice models.
+     */
+    val isInitializing: StateFlow<Boolean>
+
+    /**
+     * Initialize model for TTS generation
      */
     suspend fun initialize()
 
-
     /**
-     * Generate audio as [ByteArray] and sample rate as [Int] for one sentence (for now)
+     * Generate audio as [ByteArray] and sample rate as [Int] for one sentence
      */
-    suspend fun synthesize(text: String, ttsConfig: TtsConfig): Pair<ByteArray, Int>
+    suspend fun synthesize(text: String): Pair<ByteArray, Int>
 
     /**
-     * Stop Tts generation
+     * Stop TTS generation
      */
     suspend fun stop()
 

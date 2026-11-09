@@ -11,8 +11,9 @@ class QueueRepositoryImpl(
     private val queueDao: QueueDao
 ) : QueueRepository {
 
-    override val isEmpty: Boolean
-        get() = queueDao.count() == 0
+    override suspend fun isEmpty(): Boolean {
+        return queueDao.count() == 0
+    }
 
     override val currentIndex: Flow<Int>
         get() = queueDao.observeQueue().map { list ->

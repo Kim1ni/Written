@@ -17,7 +17,7 @@ abstract class QueueDao {
         SELECT COUNT(*) 
         FROM queue_items
     """)
-    abstract fun count(): Int
+    abstract suspend fun count(): Int
 
     @Transaction
     @Query("""

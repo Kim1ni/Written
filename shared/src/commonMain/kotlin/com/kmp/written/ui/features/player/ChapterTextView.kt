@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,6 +66,7 @@ fun ChapterTextView(
     sentences: List<String>,
     currentSentenceIndex: Int,
     isPlaying: Boolean,
+    isSeeking: Boolean = false,
     progressFraction: Float,
     timeElapsed: Duration,
     totalDuration: Duration,
@@ -220,9 +224,16 @@ fun ChapterTextView(
         ) {
             // Seekbar and Timers
             Column(modifier = Modifier.fillMaxWidth()) {
+                var sliderPosition by remember(progressFraction) { mutableStateOf<Float?>(null) }
+                val currentFraction = sliderPosition ?: progressFraction
+
                 Slider(
-                    value = progressFraction,
-                    onValueChange = onSeek,
+                    value = currentFraction,
+                    onValueChange = { sliderPosition = it },
+                    onValueChangeFinished = {
+                        sliderPosition?.let { onSeek(it) }
+                        sliderPosition = null
+                    },
                     colors = SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.primary,
                         activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -303,13 +314,21 @@ fun ChapterTextView(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                Icon(
-                                    painter = painterResource(
-                                        if (isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
-                                    ),
-                                    contentDescription = if (isPlaying) "Pause" else "Play",
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                if (isSeeking) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        strokeWidth = 2.5.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        painter = painterResource(
+                                            if (isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
+                                        ),
+                                        contentDescription = if (isPlaying) "Pause" else "Play",
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             }
                         }
 

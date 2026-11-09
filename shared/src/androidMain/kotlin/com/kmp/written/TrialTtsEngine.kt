@@ -3,23 +3,27 @@ package com.kmp.written
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.kmp.written.data.impl.downloader.OnnxMetadataInjector
+import com.kmp.written.domain.models.VoiceInfoId
 import com.kmp.written.domain.repositories.SettingsRepository
 import com.kmp.written.domain.repositories.VoiceRepository
 import com.kmp.written.domain.tts.TtsEngine
-import com.kmp.written.domain.tts.models.TtsConfig
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.absolutePath
 import io.github.vinceglb.filekit.filesDir
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 import written.shared.generated.resources.Res
 import java.io.File
 import java.util.zip.ZipInputStream
@@ -30,89 +34,110 @@ class TrialTtsEngine(
 ) : TtsEngine {
 
     private var tts: OfflineTts? = null
+    private var loadedVoiceId: VoiceInfoId? = null
+    private val initMutex = Mutex()
+
+    private val _isInitializing = MutableStateFlow(false)
+    override val isInitializing: StateFlow<Boolean> = _isInitializing.asStateFlow()
 
     override val isInitialized: Boolean
         get() = tts != null
 
     override suspend fun initialize(): Unit = withContext(Dispatchers.IO) {
-        if (isInitialized) return@withContext
+        initMutex.withLock {
+            val voiceInSettings = settingsRepository.getVoice().first()
+            if (tts != null && loadedVoiceId == voiceInSettings.id) {
+                return@withContext
+            }
 
-        val voiceInSettings = settingsRepository.getVoice().first()
-        var currentVoice = voiceRepository.observeVoice(voiceInSettings.id).first()
-            ?: error("Voice not found in repository")
+            _isInitializing.value = true
+            try {
+                tts = null
+                loadedVoiceId = null
 
-        if (!currentVoice.downloadFinished() || currentVoice.modelFilePath.isBlank()) {
-            voiceRepository.downloadVoice(voiceInSettings)
-        }
+                var currentVoice = voiceRepository.observeVoice(voiceInSettings.id).first()
+                    ?: error("Voice not found in repository")
 
-        currentVoice = voiceRepository.observeVoice(voiceInSettings.id)
-            .first { it != null && it.downloadFinished() }
-            ?: error("Failed to download voice '${voiceInSettings.name}'")
+                if (!currentVoice.downloadFinished() || currentVoice.modelFilePath.isBlank()) {
+                    voiceRepository.downloadVoice(voiceInSettings)
+                }
 
-        val modelFile = File(currentVoice.modelFilePath)
-        if (!modelFile.isFile || modelFile.length() == 0L) {
-            error("Downloaded voice model file missing or empty on disk for '${voiceInSettings.name}' at ${currentVoice.modelFilePath}")
-        }
+                currentVoice = voiceRepository.observeVoice(voiceInSettings.id)
+                    .first { it != null && it.downloadFinished() }
+                    ?: error("Failed to download voice '${voiceInSettings.name}'")
 
-        val parentDir = modelFile.parentFile
-        if (parentDir != null) {
-            OnnxMetadataInjector.processPiperModelDir(
-                PlatformFile(parentDir.absolutePath)
-            )
-        }
+                val modelFile = File(currentVoice.modelFilePath)
+                if (!modelFile.isFile || modelFile.length() == 0L) {
+                    error("Downloaded voice model file missing or empty on disk for '${voiceInSettings.name}' at ${currentVoice.modelFilePath}")
+                }
 
-        val baseFilesDir = File(FileKit.filesDir.absolutePath())
-        val espeakDataDir = File(baseFilesDir, "espeak-ng-data")
+                val parentDir = modelFile.parentFile
+                if (parentDir != null) {
+                    OnnxMetadataInjector.processPiperModelDir(
+                        PlatformFile(parentDir.absolutePath)
+                    )
+                }
 
-        if (!File(espeakDataDir, "phontab").exists()) {
-            val zipBytes = Res.readBytes("files/espeak-ng-data.zip")
-            extractZipToDirectory(zipBytes, baseFilesDir)
-        }
+                val baseFilesDir = File(FileKit.filesDir.absolutePath())
+                val espeakDataDir = File(baseFilesDir, "espeak-ng-data")
 
-        val configFile = File(currentVoice.configFilePath)
-        val tokensFile = File(modelFile.parentFile, "tokens.txt")
+                if (!File(espeakDataDir, "phontab").exists()) {
+                    val zipBytes = Res.readBytes("files/espeak-ng-data.zip")
+                    extractZipToDirectory(zipBytes, baseFilesDir)
+                }
 
-        if (!tokensFile.exists() && configFile.exists()) {
-            val tokensText = parsePhonemeMapToTokens(configFile.readText())
-            if (tokensText.isNotBlank()) {
-                tokensFile.writeText(tokensText)
+                val configFile = File(currentVoice.configFilePath)
+                val tokensFile = File(modelFile.parentFile, "tokens.txt")
+
+                if (!tokensFile.exists() && configFile.exists()) {
+                    val tokensText = parsePhonemeMapToTokens(configFile.readText())
+                    if (tokensText.isNotBlank()) {
+                        tokensFile.writeText(tokensText)
+                    }
+                }
+
+                val tokensPath = if (tokensFile.exists() && tokensFile.length() > 0L) {
+                    tokensFile.absolutePath
+                } else {
+                    currentVoice.configFilePath
+                }
+
+                val config = OfflineTtsConfig().apply {
+                    model.vits.model = currentVoice.modelFilePath
+                    model.vits.tokens = tokensPath
+                    model.vits.dataDir = espeakDataDir.absolutePath
+
+                    model.vits.noiseScale = 0.5f
+                    model.vits.noiseScaleW = 0.7f
+                    model.vits.lengthScale = 1.0f
+
+                    model.numThreads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 6)
+                    model.provider = "cpu"
+                    model.debug = false
+
+                    maxNumSentences = 1
+                    silenceScale = 0.3f
+                }
+
+                tts = OfflineTts(null, config)
+                loadedVoiceId = voiceInSettings.id
+            } finally {
+                _isInitializing.value = false
             }
         }
-
-        val tokensPath = if (tokensFile.exists() && tokensFile.length() > 0L) {
-            tokensFile.absolutePath
-        } else {
-            currentVoice.configFilePath
-        }
-
-        val config = OfflineTtsConfig().apply {
-            model.vits.model = currentVoice.modelFilePath
-            model.vits.tokens = tokensPath
-            model.vits.dataDir = espeakDataDir.absolutePath
-
-            model.vits.noiseScale = 0.5f
-            model.vits.noiseScaleW = 0.7f
-            model.vits.lengthScale = 1.0f
-
-            model.numThreads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 6)
-            model.provider = "cpu"
-            model.debug = false
-
-            maxNumSentences = 1
-            silenceScale = 0.3f
-        }
-
-        tts = OfflineTts(null, config)
     }
 
     override suspend fun synthesize(
-        text: String,
-        ttsConfig: TtsConfig
+        text: String
     ): Pair<ByteArray, Int> = withContext(Dispatchers.IO) {
-        if (!isInitialized) initialize()
+        val voiceInSettings = settingsRepository.getVoice().first()
+        if (!isInitialized || loadedVoiceId != voiceInSettings.id) {
+            initialize()
+        }
 
+        val speed = settingsRepository.getSpeed().first()
         val engine = tts ?: error("Sherpa-Onnx OfflineTts engine not initialized.")
-        val audio = engine.generate(text, sid = 0, speed = ttsConfig.speed)
+        val audio = engine.generate(text, sid = 0, speed = speed)
 
         val samples = audio.samples
         val pcmBytes = ByteArray(samples.size * 2)
@@ -127,7 +152,10 @@ class TrialTtsEngine(
     }
 
     override suspend fun stop(): Unit = withContext(Dispatchers.IO) {
-        tts = null
+        initMutex.withLock {
+            tts = null
+            loadedVoiceId = null
+        }
     }
 
     private fun parsePhonemeMapToTokens(configJsonText: String): String {
