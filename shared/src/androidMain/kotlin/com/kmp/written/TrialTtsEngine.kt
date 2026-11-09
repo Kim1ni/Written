@@ -153,6 +153,7 @@ class TrialTtsEngine(
 
     override suspend fun stop(): Unit = withContext(Dispatchers.IO) {
         initMutex.withLock {
+            tts?.release()
             tts = null
             loadedVoiceId = null
         }

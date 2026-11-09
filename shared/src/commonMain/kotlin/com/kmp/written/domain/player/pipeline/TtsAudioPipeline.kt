@@ -34,6 +34,7 @@ private class Chunk(val index: Int, val pcm: ByteArray, val sampleRate: Int)
 class TtsAudioPipeline(
     private val engine: TtsEngine,
     private val sink: AudioSink,
+    private val sentenceSplitter: SentenceSplitter,
 ) {
     private val logger = Logger.withTag("TtsAudioPipeline")
     private val pipelineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -146,7 +147,7 @@ class TtsAudioPipeline(
             }
 
             try {
-                val list = text.splitIntoTimelineSentences()
+                val list = sentenceSplitter.split(text)
                 sentences = list
                 _sentencesList.value = list.map { it.text }
                 if (list.isEmpty()) {
