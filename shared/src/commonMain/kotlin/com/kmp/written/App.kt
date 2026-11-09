@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -232,45 +236,50 @@ fun App() {
                 )
             }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Box(modifier = Modifier.weight(1f)) {
-                    NavDisplay(
-                        backStack = backStack,
-                        entryProvider = entryProvider,
-                        onBack = appState::navigateBack
-                    )
-                }
+            Scaffold(
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(it)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        NavDisplay(
+                            backStack = backStack,
+                            entryProvider = entryProvider,
+                            onBack = appState::navigateBack
+                        )
+                    }
 
-                val playingChapter = playerState.currentChapter
-                val displayBook = recentBook
-                if (isMainTab && (playingChapter != null || displayBook != null)) {
-                    val activeBook = if (playingChapter != null) {
-                        homeBooks.find { it.id == playingChapter.bookId } ?: displayBook
-                    } else displayBook
+                    val playingChapter = playerState.currentChapter
+                    val displayBook = recentBook
+                    if (appState.canShowMiniPlayerBar && (playingChapter != null || displayBook != null)) {
+                        val activeBook = if (playingChapter != null) {
+                            homeBooks.find { it.id == playingChapter.bookId } ?: displayBook
+                        } else displayBook
 
-                    if (activeBook != null) {
-                        BottomPlayerBar(
-                            book = activeBook,
-                            chapterTitle = playingChapter?.title ?: "Chapter 1",
-                            isPlaying = playerState.isPlaying,
-                            isSeeking = playerState.isSeeking,
-                            onPlayPauseClick = { playerViewModel.togglePlayPause() },
-                            onRewindClick = { playerViewModel.rewind10s() },
-                            onBarClick = {
-                                bookDetailsViewModel.loadBook(activeBook.id)
-                                appState.navigateTo(Player(activeBook.id, playingChapter?.uid))
+                        if (activeBook != null) {
+                            BottomPlayerBar(
+                                book = activeBook,
+                                chapterTitle = playingChapter?.title ?: "Chapter 1",
+                                isPlaying = playerState.isPlaying,
+                                isSeeking = playerState.isSeeking,
+                                onPlayPauseClick = { playerViewModel.togglePlayPause() },
+                                onRewindClick = { playerViewModel.rewind10s() },
+                                onBarClick = {
+                                    bookDetailsViewModel.loadBook(activeBook.id)
+                                    appState.navigateTo(Player(activeBook.id, playingChapter?.uid))
+                                }
+                            )
+                        }
+                    }
+
+                    if (!appState.isShowingRail && isMainTab) {
+                        AppBottomNavigationBar(
+                            currentDestination = currentDestination,
+                            onNavigateTo = { destination ->
+                                appState.navigateToTopLevel(destination.route)
                             }
                         )
                     }
-                }
-
-                if (!appState.isShowingRail && isMainTab) {
-                    AppBottomNavigationBar(
-                        currentDestination = currentDestination,
-                        onNavigateTo = { destination ->
-                            appState.navigateToTopLevel(destination.route)
-                        }
-                    )
                 }
             }
         }

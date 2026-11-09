@@ -23,6 +23,9 @@ class AppState(
     val currentDestinationIsTopLevel: Boolean
         get() = currentDestination is TopLevelRoute
 
+    val canShowMiniPlayerBar: Boolean
+        get() = currentDestination !is Player
+
     // Track if the user explicitly clicked to override the default behavior
     private var userExplicitlyToggled by mutableStateOf(false)
     private var manualRailState by mutableStateOf(initialWindowSizeClass.isCompact())

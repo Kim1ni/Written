@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,7 +133,7 @@ fun PlayerScreen(
             onSpeedClick = onSpeedClick,
             onVoiceClick = { showVoiceSheet = true },
             onBackClick = { isTextViewMode = false },
-            modifier = modifier
+            modifier = modifier.then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
         )
         return
     }
@@ -141,12 +142,8 @@ fun PlayerScreen(
         color = MaterialTheme.colorScheme.background,
         modifier = modifier.fillMaxSize()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp)
-                .padding(top = 16.dp, bottom = 24.dp)
-        ) {
+
+        Column(Modifier.fillMaxSize()) {
             // Top App Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -163,7 +160,7 @@ fun PlayerScreen(
 
                 Text(
                     text = "Now playing",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                     letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified
@@ -228,220 +225,228 @@ fun PlayerScreen(
 
             Spacer(modifier = Modifier.weight(0.5f))
 
-            // Book Cover Image
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = 8.dp,
-                    modifier = Modifier
-                        .fillMaxWidth(0.85f)
-                        .aspectRatio(0.7f)
-                ) {
-                    BookImage(
-                        coverPath = book?.coverFilePath,
-                        contentDescription = book?.title ?: "Cover",
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.weight(0.5f))
-
-            // Title and Author
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 16.dp, bottom = 24.dp)
             ) {
-                val fadeLength = 16.dp
+
+                // Book Cover Image
                 Box(
-                    modifier = modifier
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            val fadePx = fadeLength.toPx()
-
-                            // Fade out at leading and trailing edges
-                            val edgeFadeBrush = Brush.horizontalGradient(
-                                0.0f to Color.Transparent,
-                                fadePx / size.width to Color.Black,
-                                (size.width - fadePx) / size.width to Color.Black,
-                                1.0f to Color.Transparent
-                            )
-
-                            drawRect(
-                                brush = edgeFadeBrush,
-                                blendMode = BlendMode.DstIn
-                            )
-                        }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = chapter?.title ?: "No Chapter Selected",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                        softWrap = false,
-                        maxLines = 1,
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        shadowElevation = 8.dp,
                         modifier = Modifier
-                            .basicMarquee(
-                                iterations = if (isPlaying) Int.MAX_VALUE else 0,
-                                repeatDelayMillis = 0,
-                                initialDelayMillis = 0,
-                                spacing = MarqueeSpacing(32.dp),
-                                velocity = 40.dp
-                            )
-                    )
+                            .fillMaxWidth(0.85f)
+                            .aspectRatio(0.7f)
+                    ) {
+                        BookImage(
+                            coverPath = book?.coverFilePath,
+                            contentDescription = book?.title ?: "Cover",
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.weight(0.5f))
 
-                Text(
-                    text = book?.title ?: "",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // Title and Author
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val fadeLength = 16.dp
+                    Box(
+                        modifier = modifier
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                val fadePx = fadeLength.toPx()
 
-                val authorsText = book?.authors?.joinToString(", ") { it.name }
-                if (!authorsText.isNullOrBlank()) {
+                                // Fade out at leading and trailing edges
+                                val edgeFadeBrush = Brush.horizontalGradient(
+                                    0.0f to Color.Transparent,
+                                    fadePx / size.width to Color.Black,
+                                    (size.width - fadePx) / size.width to Color.Black,
+                                    1.0f to Color.Transparent
+                                )
+
+                                drawRect(
+                                    brush = edgeFadeBrush,
+                                    blendMode = BlendMode.DstIn
+                                )
+                            }
+                    ) {
+                        Text(
+                            text = chapter?.title ?: "No Chapter Selected",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                            softWrap = false,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .basicMarquee(
+                                    iterations = if (isPlaying) Int.MAX_VALUE else 0,
+                                    repeatDelayMillis = 0,
+                                    initialDelayMillis = 0,
+                                    spacing = MarqueeSpacing(32.dp),
+                                    velocity = 40.dp
+                                )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
                     Text(
-                        text = "by $authorsText",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        text = book?.title ?: "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-            }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Progress Slider and Timers
-            Column(modifier = Modifier.fillMaxWidth()) {
-                var sliderPosition by remember(progressFraction) { mutableStateOf<Float?>(null) }
-                val currentFraction = sliderPosition ?: progressFraction
-
-                Slider(
-                    value = currentFraction,
-                    onValueChange = { sliderPosition = it },
-                    onValueChangeFinished = {
-                        sliderPosition?.let { onSeek(it) }
-                        sliderPosition = null
-                    },
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = timeElapsed.formatTime(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    val remaining = totalDuration - timeElapsed
-                    Text(
-                        text = "-${remaining.formatTime()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Player Controls
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onPreviousChapterClick) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_skip_previous),
-                        contentDescription = "Previous Chapter",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-
-                IconButton(onClick = onRewindClick) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_replay_30),
-                        contentDescription = "Rewind 10s",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-
-                // Play / Pause Button
-                Surface(
-                    onClick = onPlayPauseClick,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(64.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        if (isSeeking) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 3.dp
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(
-                                    if (isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
-                                ),
-                                contentDescription = if (isPlaying) "Pause" else "Play",
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
+                    val authorsText = book?.authors?.joinToString(", ") { it.name }
+                    if (!authorsText.isNullOrBlank()) {
+                        Text(
+                            text = "by $authorsText",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
-                IconButton(onClick = onForwardClick) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_forward_30),
-                        contentDescription = "Forward 10s",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(28.dp)
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Progress Slider and Timers
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    var sliderPosition by remember(progressFraction) { mutableStateOf<Float?>(null) }
+                    val currentFraction = sliderPosition ?: progressFraction
+
+                    Slider(
+                        value = currentFraction,
+                        onValueChange = { sliderPosition = it },
+                        onValueChangeFinished = {
+                            sliderPosition?.let { onSeek(it) }
+                            sliderPosition = null
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = timeElapsed.formatTime(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        val remaining = totalDuration - timeElapsed
+                        Text(
+                            text = "-${remaining.formatTime()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
-                IconButton(onClick = onNextChapterClick) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_skip_next),
-                        contentDescription = "Next Chapter",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(28.dp)
-                    )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Player Controls
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onPreviousChapterClick) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_skip_previous),
+                            contentDescription = "Previous Chapter",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+
+                    IconButton(onClick = onRewindClick) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_replay_30),
+                            contentDescription = "Rewind 10s",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+
+                    // Play / Pause Button
+                    Surface(
+                        onClick = onPlayPauseClick,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.size(64.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            if (isSeeking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(32.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 3.dp
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(
+                                        if (isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
+                                    ),
+                                    contentDescription = if (isPlaying) "Pause" else "Play",
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    IconButton(onClick = onForwardClick) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_forward_30),
+                            contentDescription = "Forward 10s",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+
+                    IconButton(onClick = onNextChapterClick) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_skip_next),
+                            contentDescription = "Next Chapter",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.weight(0.2f))
             }
-
-            Spacer(modifier = Modifier.weight(0.2f))
         }
     }
 }

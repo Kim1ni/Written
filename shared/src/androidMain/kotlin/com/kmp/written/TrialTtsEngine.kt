@@ -108,8 +108,8 @@ class TrialTtsEngine(
                     model.vits.dataDir = espeakDataDir.absolutePath
 
                     model.vits.noiseScale = 0.5f
-                    model.vits.noiseScaleW = 0.7f
-                    model.vits.lengthScale = 1.0f
+                    model.vits.noiseScaleW = 0.55f
+                    model.vits.lengthScale = 1.06f
 
                     model.numThreads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 6)
                     model.provider = "cpu"
