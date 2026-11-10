@@ -148,13 +148,31 @@ object OnnxMetadataInjector {
             val root = json.parseToJsonElement(jsonText).jsonObject
             val map = root["phoneme_id_map"]?.jsonObject ?: return ""
             val lines = mutableListOf<String>()
+            val seenTokens = mutableSetOf<String>()
+
             for ((symbol, elem) in map) {
                 val id = if (elem is JsonArray) {
                     elem.firstOrNull()?.jsonPrimitive?.content
                 } else {
                     elem.jsonPrimitive.content
+                } ?: continue
+
+                if (symbol == " ") {
+                    if (seenTokens.add(" ")) {
+                        lines.add("  $id")
+                    }
+                } else {
+                    var offset = 0
+                    while (offset < symbol.length) {
+                        val codePoint = symbol.codePointAt(offset)
+                        val charStr = String(Character.toChars(codePoint))
+                        offset += Character.charCount(codePoint)
+
+                        if (seenTokens.add(charStr)) {
+                            lines.add("$charStr $id")
+                        }
+                    }
                 }
-                if (id != null) lines.add("$symbol $id")
             }
             lines.joinToString("\n")
         } catch (_: Exception) {

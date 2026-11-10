@@ -99,8 +99,13 @@ class WrittenSimpleBasePlayer(
 
         val activeMetadata = if (currentChapter != null) {
             val artworkUri = currentChapter.bookCoverFilePath.takeIf { it.isNotBlank() }?.let { path ->
-                val file = File(path)
-                if (file.exists()) Uri.fromFile(file) else path.toUri()
+                when {
+                    path.startsWith("http://") || path.startsWith("https://") || path.startsWith("content://") -> path.toUri()
+                    else -> {
+                        val file = File(path)
+                        if (file.exists()) Uri.fromFile(file) else null
+                    }
+                }
             }
             MediaMetadata.Builder()
                 .setTitle(currentChapter.title)
@@ -205,8 +210,13 @@ class WrittenSimpleBasePlayer(
 @OptIn(UnstableApi::class)
 private fun PlayerChapter.toMediaItemData(overrideDurationUs: Long? = null): MediaItemData {
     val artworkUri = this.bookCoverFilePath.takeIf { it.isNotBlank() }?.let { path ->
-        val file = File(path)
-        if (file.exists()) Uri.fromFile(file) else path.toUri()
+        when {
+            path.startsWith("http://") || path.startsWith("https://") || path.startsWith("content://") -> path.toUri()
+            else -> {
+                val file = File(path)
+                if (file.exists()) Uri.fromFile(file) else null
+            }
+        }
     }
 
     val metadata = MediaMetadata.Builder()

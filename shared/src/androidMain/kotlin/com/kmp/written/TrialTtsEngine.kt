@@ -89,7 +89,7 @@ class TrialTtsEngine(
                 val configFile = File(currentVoice.configFilePath)
                 val tokensFile = File(modelFile.parentFile, "tokens.txt")
 
-                if (!tokensFile.exists() && configFile.exists()) {
+                if (configFile.exists()) {
                     val tokensText = parsePhonemeMapToTokens(configFile.readText())
                     if (tokensText.isNotBlank()) {
                         tokensFile.writeText(tokensText)
@@ -166,13 +166,29 @@ class TrialTtsEngine(
             val map = root["phoneme_id_map"]?.jsonObject ?: return ""
 
             val lines = mutableListOf<String>()
+            val seenTokens = mutableSetOf<String>()
+
             for ((symbol, idElement) in map) {
                 val id = when (idElement) {
                     is JsonArray -> idElement.firstOrNull()?.jsonPrimitive?.contentOrNull
                     else -> idElement.jsonPrimitive.contentOrNull
-                }
-                if (id != null) {
-                    lines.add("$symbol $id")
+                } ?: continue
+
+                if (symbol == " ") {
+                    if (seenTokens.add(" ")) {
+                        lines.add("  $id")
+                    }
+                } else {
+                    var offset = 0
+                    while (offset < symbol.length) {
+                        val codePoint = symbol.codePointAt(offset)
+                        val charStr = String(Character.toChars(codePoint))
+                        offset += Character.charCount(codePoint)
+
+                        if (seenTokens.add(charStr)) {
+                            lines.add("$charStr $id")
+                        }
+                    }
                 }
             }
             lines.joinToString("\n")
