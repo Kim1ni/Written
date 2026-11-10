@@ -231,6 +231,8 @@ fun App() {
             if (appState.isShowingRail) {
                 AppNavigationRail(
                     currentDestination = currentDestination,
+                    railIsExpanded = appState.railIsExpanded,
+                    onToggleRailExpanded = { appState.toggleRailExpanded() },
                     onNavigateTo = { destination ->
                         appState.navigateToTopLevel(destination.route)
                     }

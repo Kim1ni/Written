@@ -48,9 +48,10 @@ class AppState(
         }
 
     fun updateWindowSizeClass(newSizeClass: WindowSizeClass) {
-        windowSizeClass = newSizeClass
-        // Optional: Reset manual toggle when screen size class changes so it adapts naturally again
-        userExplicitlyToggled = false
+        if (windowSizeClass != newSizeClass) {
+            windowSizeClass = newSizeClass
+            userExplicitlyToggled = false
+        }
     }
 
     fun navigateToTopLevel(route: TopLevelRoute) {
