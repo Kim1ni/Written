@@ -1,5 +1,6 @@
 package com.kmp.written.ui.features.book_details
 
+import androidx.compose.animation.animateBounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,11 +9,9 @@ import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Fr
 import androidx.compose.foundation.layout.Grid
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,8 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -36,9 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,7 +49,6 @@ import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.ui.components.BookImage
 import com.kmp.written.ui.components.ChapterListItem
 import com.kmp.written.ui.components.DevicePreviews
-import com.kmp.written.ui.components.ImageBackgroundWithVerticalGradient
 import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
@@ -90,6 +90,8 @@ fun BookDetailsScreen(
             return@Surface
         }
 
+        val scrollState = rememberScrollState()
+
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter
@@ -130,7 +132,7 @@ fun BookDetailsScreen(
                         area("chapters", row = 2, column = 1)
                         gap(32.dp)
                     } else {
-                        column(if (constraints.maxWidth > 1000) constraints.maxWidth.toDp() / 3 else 320.dp) // Fixed left column width matching podcast/book showcase
+                        column(360.dp) // Fixed left column width matching podcast/book showcase
                         column(Fr(1f))  // Flexible right column for chapters
                         area("details", row = 1, column = 1)
                         area("chapters", row = 1, column = 2)
@@ -139,22 +141,29 @@ fun BookDetailsScreen(
                 },
                 modifier = Modifier
                     .fillMaxSize()
+                    .verticalScroll(scrollState)
                     .padding(16.dp)
             ) {
-                BookDetails(
-                    onBackClick = onBackClick,
-                    book = book,
-                    onPlayClick = onPlayClick,
-                    onFavoriteToggle = onFavoriteToggle,
-                    modifier = Modifier.gridItem("details")
-                )
+                LookaheadScope {
+                    BookDetails(
+                        onBackClick = onBackClick,
+                        book = book,
+                        onPlayClick = onPlayClick,
+                        onFavoriteToggle = onFavoriteToggle,
+                        modifier = Modifier
+                            .gridItem("details")
+                            .animateBounds(this)
+                    )
 
-                BookChapters(
-                    chapters = chapters,
-                    onChapterClick = onChapterClick,
-                    onBookmarkToggle = onBookmarkToggle,
-                    modifier = Modifier.gridItem("chapters")
-                )
+                    BookChapters(
+                        chapters = chapters,
+                        onChapterClick = onChapterClick,
+                        onBookmarkToggle = onBookmarkToggle,
+                        modifier = Modifier
+                            .gridItem("chapters")
+                            .animateBounds(this)
+                    )
+                }
             }
         }
     }
@@ -306,7 +315,7 @@ fun BookChapters(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier,
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier
@@ -330,7 +339,7 @@ fun BookChapters(
                 chapter = chapter,
                 onClick = { onChapterClick(chapter) },
                 onBookmarkToggle = { onBookmarkToggle(chapter.id) },
-                modifier = modifier.widthIn(288.dp, 850.dp)
+                modifier = Modifier.widthIn(288.dp, 850.dp)
             )
             HorizontalDivider(
                 modifier = Modifier
