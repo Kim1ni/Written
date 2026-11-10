@@ -44,10 +44,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.width
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.VoiceInfo
+import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.ui.components.BookImage
+import com.kmp.written.ui.components.QueueBottomSheet
 import com.kmp.written.ui.components.VoiceSelectionBottomSheet
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
@@ -56,6 +59,7 @@ import written.shared.generated.resources.ic_bookmark_filled
 import written.shared.generated.resources.ic_bookmark_outlined
 import written.shared.generated.resources.ic_forward_30
 import written.shared.generated.resources.ic_list
+import written.shared.generated.resources.ic_menu_open
 import written.shared.generated.resources.ic_more_vert
 import written.shared.generated.resources.ic_pause
 import written.shared.generated.resources.ic_play
@@ -80,6 +84,7 @@ fun PlayerScreen(
     currentSentenceIndex: Int = 0,
     currentChapterIndex: Int = 0,
     totalChaptersCount: Int = 1,
+    queue: List<PlayerChapter> = emptyList(),
     playbackSpeed: Float = 1.0f,
     onSeek: (Float) -> Unit,
     onSentenceClick: (Int) -> Unit = {},
@@ -88,6 +93,7 @@ fun PlayerScreen(
     onForwardClick: () -> Unit,
     onPreviousChapterClick: () -> Unit,
     onNextChapterClick: () -> Unit,
+    onChapterSelect: (PlayerChapter) -> Unit = {},
     onBookmarkToggle: () -> Unit,
     onSpeedClick: () -> Unit = {},
     onVoiceSelect: (VoiceInfo) -> Unit = {},
@@ -97,6 +103,7 @@ fun PlayerScreen(
     modifier: Modifier = Modifier,
 ) {
     var showVoiceSheet by remember { mutableStateOf(false) }
+    var showQueueSheet by remember { mutableStateOf(false) }
     var isTextViewMode by remember { mutableStateOf(false) }
 
     if (showVoiceSheet) {
@@ -110,6 +117,18 @@ fun PlayerScreen(
             onVoiceDownload = onVoiceDownload,
             onCancelDownload = onCancelVoiceDownload,
             onDismiss = { showVoiceSheet = false }
+        )
+    }
+
+    if (showQueueSheet) {
+        QueueBottomSheet(
+            queue = queue,
+            currentChapterUid = chapter?.id?.value,
+            onChapterSelect = { selectedChapter ->
+                onChapterSelect(selectedChapter)
+                showQueueSheet = false
+            },
+            onDismiss = { showQueueSheet = false }
         )
     }
 
@@ -132,6 +151,7 @@ fun PlayerScreen(
             onPlayPauseClick = onPlayPauseClick,
             onSpeedClick = onSpeedClick,
             onVoiceClick = { showVoiceSheet = true },
+            onQueueClick = { showQueueSheet = true },
             onBackClick = { isTextViewMode = false },
             modifier = modifier.then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
         )
@@ -167,14 +187,6 @@ fun PlayerScreen(
                 )
 
                 Row {
-                    IconButton(onClick = { isTextViewMode = true }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_list),
-                            contentDescription = "Chapter Text View",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-
                     IconButton(onClick = { showVoiceSheet = true }) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_record_voice_order),
@@ -323,6 +335,68 @@ fun PlayerScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                }
+
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Action Chips Row: Queue / Remaining Chapters & Text View
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = { showQueueSheet = true },
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_list),
+                                contentDescription = "Queue & Chapters",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "${currentChapterIndex + 1} of $totalChaptersCount Chapters",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Surface(
+                        onClick = { isTextViewMode = true },
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_menu_open),
+                                contentDescription = "Text View",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Text View",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
 

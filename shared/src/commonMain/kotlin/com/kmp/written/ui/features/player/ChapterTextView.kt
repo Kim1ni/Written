@@ -8,9 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -77,6 +79,7 @@ fun ChapterTextView(
     onPlayPauseClick: () -> Unit,
     onSpeedClick: () -> Unit,
     onVoiceClick: () -> Unit,
+    onQueueClick: () -> Unit = {},
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -202,6 +205,7 @@ fun ChapterTextView(
             }
 
             Surface(
+                onClick = onQueueClick,
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
@@ -267,14 +271,15 @@ fun ChapterTextView(
 
             // Voice & Play/Pause/Speed Bar
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     onClick = onVoiceClick,
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxHeight()
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -296,7 +301,7 @@ fun ChapterTextView(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Row(

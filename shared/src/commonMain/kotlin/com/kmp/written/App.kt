@@ -204,6 +204,7 @@ fun App() {
                     currentSentenceIndex = playerState.currentSentenceIndex,
                     currentChapterIndex = playerState.currentChapterIndex,
                     totalChaptersCount = playerState.totalChaptersInBook,
+                    queue = playerState.queue,
                     playbackSpeed = playerState.playbackSpeed,
                     onSeek = { fraction -> playerViewModel.seekToFraction(fraction) },
                     onSentenceClick = { sentenceIdx -> playerViewModel.seekToSentence(sentenceIdx) },
@@ -213,6 +214,7 @@ fun App() {
                     onForwardClick = { playerViewModel.forward10s() },
                     onPreviousChapterClick = { playerViewModel.previousChapter() },
                     onNextChapterClick = { playerViewModel.nextChapter() },
+                    onChapterSelect = { selectedChapter -> playerViewModel.chapterPlayer.play(selectedChapter) },
                     onBookmarkToggle = {
                         currentChapter?.let { chapter ->
                             playerViewModel.toggleBookmark(chapter.id)
