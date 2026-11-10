@@ -11,6 +11,13 @@ import kotlin.time.Clock
 
 object PreviewUtil {
 
+    val sampleAuthors = List(50) {
+        AuthorInfo(
+            id = AuthorInfoId("author-$it"),
+            name = "Author $it"
+        )
+    }
+
     val sampleAuthor1 = AuthorInfo(
         id = AuthorInfoId("author-1"),
         name = "James Islington"
@@ -21,6 +28,13 @@ object PreviewUtil {
         name = "Brandon Sanderson"
     )
 
+    val sampleTags = List(20) {
+        TagInfo(
+            id = TagInfoId("tag-$it"),
+            name = "tag-$it"
+        )
+    }
+
     val sampleTag1 = TagInfo(
         id = TagInfoId("tag-1"),
         name = "fantasy"
@@ -30,6 +44,22 @@ object PreviewUtil {
         id = TagInfoId("tag-2"),
         name = "fiction"
     )
+
+    val sampleBooks = List(10) {
+        BookInfo(
+            id = BookInfoId("book-$it"),
+            title = "Book $it",
+            bookFilePath = "/path/to/book_$it.epub",
+            coverFilePath = "https://example.com/cover$it.jpg",
+            authors = listOf(sampleAuthor1),
+            tags = listOf(sampleTag1, sampleTag2),
+            format = BookFormat.EPUB,
+            pageCount = 640,
+            language = "en",
+            importedAt = Clock.System.now(),
+            isFavorite = true
+        )
+    }
 
     val sampleBook1 = BookInfo(
         id = BookInfoId("book-1"),
@@ -73,7 +103,7 @@ object PreviewUtil {
         isFavorite = true
     )
 
-    val sampleBookList = listOf(sampleBook1, sampleBook2, sampleBook3)
+    val sampleBookList = sampleBooks//listOf(sampleBook1, sampleBook2, sampleBook3)
 
     val sampleAuthorFilter = SearchFilter.ByAuthorInfo(sampleAuthor1)
     val sampleTagFilter = SearchFilter.ByTagInfo(sampleTag1)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -36,12 +38,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Devices.DESKTOP
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.BookFormat
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookGridCard
+import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.components.RecentBookHeroCard
 import com.kmp.written.ui.theme.AppTheme
@@ -132,11 +136,11 @@ fun HomeScreen(
             }
 
             if (tags.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical = 8.dp)
                 ) {
-                    items(tags) { tag ->
+                    tags.forEach { tag ->
                         val isSelected = selectedTag?.id == tag.id
                         val chipBg = if (isSelected) {
                             MaterialTheme.colorScheme.primaryContainer
@@ -195,7 +199,7 @@ fun HomeScreen(
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Adaptive(183.dp),
                     contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -238,7 +242,7 @@ fun LazyGridScope.recentReads(
     }
 
     if (recentBook != null) {
-        item(span = { GridItemSpan(2) }) {
+        fullWidthItem {
             RecentBookHeroCard(
                 book = recentBook,
                 onClick = { onBookClick(recentBook) },
@@ -262,18 +266,19 @@ fun LazyGridScope.bookItems(
     items(books) { book ->
         BookGridCard(
             book = book,
-            onClick = { onBookClick(book) }
+            onClick = { onBookClick(book) },
+            modifier = Modifier.widthIn(160.dp, 240.dp)
         )
     }
 }
 
-@Preview
+@DevicePreviews
 @Composable
 private fun HomeScreenPreview() {
     AppTheme {
         HomeScreen(
             books = PreviewUtil.sampleBookList,
-            tags = listOf(PreviewUtil.sampleTag1, PreviewUtil.sampleTag2),
+            tags = PreviewUtil.sampleTags,
             selectedTag = PreviewUtil.sampleTag1,
             recentBook = PreviewUtil.sampleBook1,
             onTagSelect = {},
