@@ -228,7 +228,7 @@ private fun SearchScreenPreview() {
         SearchScreen(
             searchQuery = "",
             selectedFilter = null,
-            searchResults = PreviewUtil.sampleBookList,
+            searchResults = PreviewUtil.sampleBooks,
             authors = listOf(PreviewUtil.sampleAuthor1, PreviewUtil.sampleAuthor2, PreviewUtil.sampleAuthor1, PreviewUtil.sampleAuthor2),
             tags = listOf(PreviewUtil.sampleTag1, PreviewUtil.sampleTag2, PreviewUtil.sampleTag1, PreviewUtil.sampleTag2),
             onQueryChange = {},

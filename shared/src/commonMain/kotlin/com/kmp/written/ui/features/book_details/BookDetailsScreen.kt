@@ -4,18 +4,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalGridApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Fr
+import androidx.compose.foundation.layout.Grid
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -29,19 +33,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.BookInfo
-import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.ui.components.BookImage
 import com.kmp.written.ui.components.ChapterListItem
-import com.kmp.written.ui.theme.AppTheme
+import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.ImageBackgroundWithVerticalGradient
 import com.kmp.written.ui.components.PreviewUtil
+import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_arrow_back
@@ -49,8 +58,8 @@ import written.shared.generated.resources.ic_favorite_filled
 import written.shared.generated.resources.ic_favorite_outlined
 import written.shared.generated.resources.ic_more_vert
 import written.shared.generated.resources.ic_play
-import kotlin.time.Duration.Companion.minutes
 
+@OptIn(ExperimentalGridApi::class)
 @Composable
 fun BookDetailsScreen(
     book: BookInfo?,
@@ -81,214 +90,265 @@ fun BookDetailsScreen(
             return@Surface
         }
 
-        val authorNames = book.authors.joinToString(", ") { it.name }
-
-        Column(
-            modifier = Modifier.fillMaxSize()
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_arrow_back),
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                IconButton(onClick = {}) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_more_vert),
-                        contentDescription = "More options",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+            // LAYER 1: Ambient Blurred Cover Background
+            if (book.coverFilePath.isNotBlank()) {
+                BookImage(
+                    coverPath = book.coverFilePath,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(36.dp)
+                        .graphicsLayer { alpha = 0.35f }
+                )
             }
 
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = 24.dp)
+            // Dark/Surface Scrim Overlay for crisp text readability
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to MaterialTheme.colorScheme.surface.copy(alpha = 0.1f),
+                            0.5f to MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+                            1.0f to MaterialTheme.colorScheme.surface
+                        )
+                    )
+            )
+
+            // LAYER 2: Main Grid Layout
+            Grid(
+                config = {
+                    val isCompact = constraints.maxWidth < 900.dp.roundToPx()
+                    if (isCompact) {
+                        column(Fr(1f))
+                        area("details", row = 1, column = 1)
+                        area("chapters", row = 2, column = 1)
+                        gap(32.dp)
+                    } else {
+                        column(if (constraints.maxWidth > 1000) constraints.maxWidth.toDp() / 3 else 320.dp) // Fixed left column width matching podcast/book showcase
+                        column(Fr(1f))  // Flexible right column for chapters
+                        area("details", row = 1, column = 1)
+                        area("chapters", row = 1, column = 2)
+                        gap(32.dp)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
             ) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        BookImage(
-                            coverPath = book.coverFilePath,
-                            contentDescription = book.title,
-                            modifier = Modifier
-                                .size(width = 130.dp, height = 180.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                        )
+                BookDetails(
+                    onBackClick = onBackClick,
+                    book = book,
+                    onPlayClick = onPlayClick,
+                    onFavoriteToggle = onFavoriteToggle,
+                    modifier = Modifier.gridItem("details")
+                )
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = book.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = TextAlign.Center
-                        )
-
-                        if (authorNames.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = authorNames,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-
-                        if (book.tags.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(book.tags) { tag ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                                    ) {
-                                        Text(
-                                            text = "#${tag.name}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Button(
-                                onClick = onPlayClick,
-                                shape = RoundedCornerShape(100.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ),
-                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(Res.drawable.ic_play),
-                                    contentDescription = "Play",
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Listen",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            IconButton(
-                                onClick = onFavoriteToggle,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            ) {
-                                Icon(
-                                    painter = painterResource(
-                                        if (book.isFavorite) Res.drawable.ic_favorite_filled else Res.drawable.ic_favorite_outlined
-                                    ),
-                                    contentDescription = "Favorite",
-                                    tint = if (book.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
-                    ) {
-                        Text(
-                            text = "Chapters (${chapters.size})",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        )
-                    }
-                }
-
-                items(chapters) { chapter ->
-                    ChapterListItem(
-                        chapter = chapter,
-                        onClick = { onChapterClick(chapter) },
-                        onBookmarkToggle = { onBookmarkToggle(chapter.id) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                    )
-                }
+                BookChapters(
+                    chapters = chapters,
+                    onChapterClick = onChapterClick,
+                    onBookmarkToggle = onBookmarkToggle,
+                    modifier = Modifier.gridItem("chapters")
+                )
             }
         }
     }
 }
 
-@Preview
+@Composable
+fun BookDetails(
+    onBackClick: () -> Unit,
+    book: BookInfo,
+    onPlayClick: () -> Unit,
+    onFavoriteToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBackClick) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_arrow_back),
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            IconButton(onClick = {}) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_more_vert),
+                    contentDescription = "More options",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        BookImage(
+            coverPath = book.coverFilePath,
+            contentDescription = book.title,
+            modifier = Modifier
+                .size(width = 200.dp, height = 260.dp)
+                .clip(RoundedCornerShape(16.dp))
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = book.title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
+        )
+
+        val authorNames = book.authors.joinToString(", ") { it.name }
+        if (authorNames.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = authorNames,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        if (book.tags.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                book.tags.forEach { tag ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "#${tag.name}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = onPlayClick,
+                shape = RoundedCornerShape(100.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp)
+            ) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_play),
+                    contentDescription = "Play",
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Listen",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            IconButton(
+                onClick = onFavoriteToggle,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .size(48.dp)
+            ) {
+                Icon(
+                    painter = painterResource(
+                        if (book.isFavorite) Res.drawable.ic_favorite_filled else Res.drawable.ic_favorite_outlined
+                    ),
+                    contentDescription = "Favorite",
+                    tint = if (book.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun BookChapters(
+    chapters: List<ChapterInfo>,
+    onChapterClick: (ChapterInfo) -> Unit,
+    onBookmarkToggle: (ChapterInfoId) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Chapters (${chapters.size})",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
+        }
+
+        chapters.forEach { chapter ->
+            ChapterListItem(
+                chapter = chapter,
+                onClick = { onChapterClick(chapter) },
+                onBookmarkToggle = { onBookmarkToggle(chapter.id) },
+                modifier = modifier.widthIn(288.dp, 850.dp)
+            )
+            HorizontalDivider(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .widthIn(288.dp, 850.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+            )
+        }
+    }
+}
+
+@DevicePreviews
 @Composable
 private fun BookDetailsScreenPreview() {
-    val sampleChapters = listOf(
-        ChapterInfo(
-            id = ChapterInfoId("ch-1"),
-            bookInfoId = BookInfoId("bk-1"),
-            sourceStartPage = 1,
-            sourceEndPage = 25,
-            depth = 0,
-            index = 0,
-            title = "Chapter 1: The Reaping",
-            summary = "",
-            content = "",
-            lastPlayedSentenceIndex = 0,
-            playedDuration = 0.minutes,
-            totalDuration = 28.minutes,
-            isBookmarked = false
-        ),
-        ChapterInfo(
-            id = ChapterInfoId("ch-2"),
-            bookInfoId = BookInfoId("bk-1"),
-            sourceStartPage = 26,
-            sourceEndPage = 50,
-            depth = 0,
-            index = 1,
-            title = "Chapter 2: The Tribute",
-            summary = "Mr. and Mrs. Dursley, of number four, Privet Drive, were proud to say that they were perfectly normal, thank you very much. They were the last people you’d expect to be involved in anything strange or mysterious, because they just didn’t hold with such nonsense.",
-            content = "",
-            lastPlayedSentenceIndex = 0,
-            playedDuration = 0.minutes,
-            totalDuration = 32.minutes,
-            isBookmarked = true
-        )
-    )
-
     AppTheme {
         BookDetailsScreen(
             book = PreviewUtil.sampleBook1,
-            chapters = sampleChapters,
+            chapters = PreviewUtil.sampleChapters,
             onBackClick = {},
             onPlayClick = {},
             onChapterClick = {},

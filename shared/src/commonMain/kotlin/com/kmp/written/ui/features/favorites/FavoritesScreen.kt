@@ -86,7 +86,7 @@ fun FavoritesScreen(
 private fun FavoritesScreenPreview() {
     AppTheme {
         FavoritesScreen(
-            favoriteBooks = PreviewUtil.sampleBookList.filter { it.isFavorite },
+            favoriteBooks = PreviewUtil.sampleBooks.filter { it.isFavorite },
             onBookClick = {}
         )
     }

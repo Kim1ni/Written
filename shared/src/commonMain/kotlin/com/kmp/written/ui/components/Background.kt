@@ -21,7 +21,7 @@ fun ImageBackgroundWithVerticalGradient(
         modifier = modifier,
         overlay = {
             val brush = Brush.verticalGradient(
-                colors = colors,
+                colors = colors
             )
             drawRect(brush, blendMode = BlendMode.Multiply)
         },

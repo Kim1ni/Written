@@ -5,9 +5,12 @@ import com.kmp.written.domain.models.AuthorInfoId
 import com.kmp.written.domain.models.BookFormat
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.BookInfoId
+import com.kmp.written.domain.models.ChapterInfo
+import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.domain.models.TagInfoId
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 object PreviewUtil {
 
@@ -103,7 +106,23 @@ object PreviewUtil {
         isFavorite = true
     )
 
-    val sampleBookList = sampleBooks//listOf(sampleBook1, sampleBook2, sampleBook3)
+    val sampleChapters = List(10) {
+        ChapterInfo(
+            id = ChapterInfoId("ch-$it"),
+            bookInfoId = BookInfoId("bk-1"),
+            sourceStartPage = 26,
+            sourceEndPage = 50,
+            depth = 0,
+            index = 1,
+            title = "Chapter $it: The Tribute",
+            summary = "Mr. and Mrs. Dursley, of number four, Privet Drive, were proud to say that they were perfectly normal, thank you very much. They were the last people you’d expect to be involved in anything strange or mysterious, because they just didn’t hold with such nonsense.",
+            content = "",
+            lastPlayedSentenceIndex = 0,
+            playedDuration = 0.minutes,
+            totalDuration = 32.minutes,
+            isBookmarked = true
+        )
+    }
 
     val sampleAuthorFilter = SearchFilter.ByAuthorInfo(sampleAuthor1)
     val sampleTagFilter = SearchFilter.ByTagInfo(sampleTag1)
