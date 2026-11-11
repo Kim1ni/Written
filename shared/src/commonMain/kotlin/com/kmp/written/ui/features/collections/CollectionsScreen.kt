@@ -19,20 +19,40 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.BookInfo
+import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.PreviewUtil
+import com.kmp.written.ui.features.home.HomeViewModel
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_add
 
 @Composable
 fun CollectionsScreen(
+    onBookClick: (BookInfo) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = koinViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    CollectionsScreenContent(
+        books = uiState.books,
+        onCreateCollectionClick = {},
+        onBookClick = onBookClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun CollectionsScreenContent(
     books: List<BookInfo>,
     onCreateCollectionClick: () -> Unit,
     onBookClick: (BookInfo) -> Unit,
@@ -101,12 +121,12 @@ fun CollectionsScreen(
     }
 }
 
-@Preview
+@DevicePreviews
 @Composable
-private fun CollectionsScreenPreview() {
+private fun CollectionsScreenContentPreview() {
     AppTheme {
-        CollectionsScreen(
-            books = emptyList(),
+        CollectionsScreenContent(
+            books = PreviewUtil.sampleBooks,
             onCreateCollectionClick = {},
             onBookClick = {}
         )

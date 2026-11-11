@@ -13,9 +13,17 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+
+data class SearchUiState(
+    val searchQuery: String = "",
+    val selectedFilter: SearchFilter? = null,
+    val searchResults: List<BookInfo> = emptyList(),
+    val authors: List<AuthorInfo> = emptyList(),
+    val tags: List<TagInfo> = emptyList()
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModel(
@@ -25,26 +33,23 @@ class SearchViewModel(
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-
     private val _selectedFilter = MutableStateFlow<SearchFilter?>(null)
-    val selectedFilter: StateFlow<SearchFilter?> = _selectedFilter.asStateFlow()
 
-    val authors: StateFlow<List<AuthorInfo>> = authorRepository.authors()
+    private val authorsFlow: StateFlow<List<AuthorInfo>> = authorRepository.authors()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
 
-    val tags: StateFlow<List<TagInfo>> = tagRepository.tags()
+    private val tagsFlow: StateFlow<List<TagInfo>> = tagRepository.tags()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
 
-    val searchResults: StateFlow<List<BookInfo>> = _searchQuery
+    private val searchResultsFlow: StateFlow<List<BookInfo>> = _searchQuery
         .flatMapLatest { query ->
             _selectedFilter.flatMapLatest { filter ->
                 bookRepository.searchBooks(query = query, filter = filter)
@@ -55,6 +60,26 @@ class SearchViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+    val uiState: StateFlow<SearchUiState> = combine(
+        _searchQuery,
+        _selectedFilter,
+        searchResultsFlow,
+        authorsFlow,
+        tagsFlow
+    ) { query, filter, results, authors, tags ->
+        SearchUiState(
+            searchQuery = query,
+            selectedFilter = filter,
+            searchResults = results,
+            authors = authors,
+            tags = tags
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = SearchUiState()
+    )
 
     fun onQueryChange(newQuery: String) {
         _searchQuery.value = newQuery

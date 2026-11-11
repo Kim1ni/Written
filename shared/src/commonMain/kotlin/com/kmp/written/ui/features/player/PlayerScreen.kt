@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,15 +48,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.width
-import com.kmp.written.domain.models.BookInfo
-import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.VoiceInfo
 import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.ui.components.BookImage
+import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.components.QueueBottomSheet
 import com.kmp.written.ui.components.VoiceSelectionBottomSheet
+import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_arrow_back
 import written.shared.generated.resources.ic_bookmark_filled
@@ -70,48 +73,70 @@ import written.shared.generated.resources.ic_replay_30
 import written.shared.generated.resources.ic_skip_next
 import written.shared.generated.resources.ic_skip_previous
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun PlayerScreen(
-    book: BookInfo?,
-    chapter: ChapterInfo?,
-    isPlaying: Boolean,
-    isSeeking: Boolean = false,
-    progressFraction: Float,
-    timeElapsed: Duration = Duration.ZERO,
-    totalDuration: Duration = Duration.ZERO,
-    selectedVoice: VoiceInfo? = null,
-    voices: List<VoiceInfo> = emptyList(),
-    sentences: List<String> = emptyList(),
-    currentSentenceIndex: Int = 0,
-    currentChapterIndex: Int = 0,
-    totalChaptersCount: Int = 1,
-    queue: List<PlayerChapter> = emptyList(),
-    playbackSpeed: Float = 1.0f,
-    onSeek: (Float) -> Unit,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PlayerViewModel = koinViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    PlayerScreenContent(
+        uiState = uiState,
+        playerControlActions = PlayerControlActions(
+            onPlayPress = viewModel::onPlay,
+            onPausePress = viewModel::onPause,
+            onAdvanceBy = viewModel::onAdvanceBy,
+            onRewindBy = viewModel::onRewindBy,
+            onSeekingStarted = viewModel::onSeekingStarted,
+            onSeekingFinished = viewModel::onSeekingFinished,
+            onNext = viewModel::onNext,
+            onPrevious = viewModel::onPrevious,
+        ),
+        onSentenceClick = viewModel::seekToSentence,
+        onChapterSelect = { chapter -> viewModel.chapterPlayer.play(chapter) },
+        onBookmarkToggle = {
+            uiState.chapter?.let { chapter ->
+                viewModel.toggleBookmark(chapter.id)
+            }
+        },
+        onSpeedClick = viewModel::toggleSpeed,
+        onVoiceSelect = viewModel::selectVoice,
+        onVoiceDownload = viewModel::downloadVoice,
+        onCancelVoiceDownload = viewModel::cancelVoiceDownload,
+        onBackClick = onBackClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun PlayerScreenContent(
+    uiState: PlayerUiState,
+    playerControlActions: PlayerControlActions,
     onSentenceClick: (Int) -> Unit = {},
-    onPlayPauseClick: () -> Unit,
-    onRewindClick: () -> Unit,
-    onForwardClick: () -> Unit,
-    onPreviousChapterClick: () -> Unit,
-    onNextChapterClick: () -> Unit,
     onChapterSelect: (PlayerChapter) -> Unit = {},
-    onBookmarkToggle: () -> Unit,
+    onBookmarkToggle: () -> Unit = {},
     onSpeedClick: () -> Unit = {},
     onVoiceSelect: (VoiceInfo) -> Unit = {},
     onVoiceDownload: (VoiceInfo) -> Unit = {},
     onCancelVoiceDownload: (VoiceInfo) -> Unit = {},
-    onBackClick: () -> Unit,
+    onBackClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showVoiceSheet by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var isTextViewMode by remember { mutableStateOf(false) }
 
+    val book = uiState.book
+    val chapter = uiState.chapter
+
     if (showVoiceSheet) {
         VoiceSelectionBottomSheet(
-            voices = voices,
-            selectedVoice = selectedVoice,
+            voices = uiState.voices,
+            selectedVoice = uiState.selectedVoice,
             onVoiceSelect = { voice ->
                 onVoiceSelect(voice)
                 showVoiceSheet = false
@@ -124,7 +149,7 @@ fun PlayerScreen(
 
     if (showQueueSheet) {
         QueueBottomSheet(
-            queue = queue,
+            queue = uiState.queue,
             currentChapterUid = chapter?.id?.value,
             onChapterSelect = { selectedChapter ->
                 onChapterSelect(selectedChapter)
@@ -136,26 +161,14 @@ fun PlayerScreen(
 
     if (isTextViewMode) {
         ChapterTextView(
-            chapterTitle = chapter?.title ?: "Chapter",
-            currentChapterIndex = currentChapterIndex,
-            totalChaptersCount = totalChaptersCount,
-            sentences = sentences,
-            currentSentenceIndex = currentSentenceIndex,
-            isPlaying = isPlaying,
-            isSeeking = isSeeking,
-            progressFraction = progressFraction,
-            timeElapsed = timeElapsed,
-            totalDuration = totalDuration,
-            selectedVoiceName = selectedVoice?.name ?: "Voice",
-            playbackSpeed = playbackSpeed,
+            playerState = uiState.playerState,
+            playerControlActions = playerControlActions,
             onSentenceClick = onSentenceClick,
-            onSeek = onSeek,
-            onPlayPauseClick = onPlayPauseClick,
             onSpeedClick = onSpeedClick,
             onVoiceClick = { showVoiceSheet = true },
             onQueueClick = { showQueueSheet = true },
             onBackClick = { isTextViewMode = false },
-            modifier = modifier.then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
+            modifier = modifier.then(if (uiState.isPlaying) Modifier.keepScreenOn() else Modifier)
         )
         return
     }
@@ -309,7 +322,7 @@ fun PlayerScreen(
                             maxLines = 1,
                             modifier = Modifier
                                 .basicMarquee(
-                                    iterations = if (isPlaying) Int.MAX_VALUE else 0,
+                                    iterations = if (uiState.isPlaying) Int.MAX_VALUE else 0,
                                     repeatDelayMillis = 0,
                                     initialDelayMillis = 0,
                                     spacing = MarqueeSpacing(32.dp),
@@ -368,7 +381,7 @@ fun PlayerScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "${currentChapterIndex + 1} of $totalChaptersCount Chapters",
+                                text = "${uiState.currentChapterIndex + 1} of ${uiState.totalChaptersCount} Chapters",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -408,14 +421,23 @@ fun PlayerScreen(
 
                 // Progress Slider and Timers
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    var sliderPosition by remember(progressFraction) { mutableStateOf<Float?>(null) }
-                    val currentFraction = sliderPosition ?: progressFraction
+                    var sliderPosition by remember(uiState.progressFraction) { mutableStateOf<Float?>(null) }
+                    val currentFraction = sliderPosition ?: uiState.progressFraction
 
                     Slider(
                         value = currentFraction,
-                        onValueChange = { sliderPosition = it },
+                        onValueChange = {
+                            sliderPosition = it
+                            playerControlActions.onSeekingStarted()
+                        },
                         onValueChangeFinished = {
-                            sliderPosition?.let { onSeek(it) }
+                            sliderPosition?.let { fraction ->
+                                val totalMs = uiState.totalDuration.inWholeMilliseconds
+                                if (totalMs > 0) {
+                                    val targetMs = (totalMs * fraction.coerceIn(0f, 1f)).toLong()
+                                    playerControlActions.onSeekingFinished(targetMs.milliseconds)
+                                }
+                            }
                             sliderPosition = null
                         },
                         colors = SliderDefaults.colors(
@@ -433,12 +455,12 @@ fun PlayerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = timeElapsed.formatTime(),
+                            text = uiState.timeElapsed.formatTime(),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        val remaining = totalDuration - timeElapsed
+                        val remaining = uiState.totalDuration - uiState.timeElapsed
                         Text(
                             text = "-${remaining.formatTime()}",
                             style = MaterialTheme.typography.labelSmall,
@@ -455,7 +477,7 @@ fun PlayerScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onPreviousChapterClick) {
+                    IconButton(onClick = playerControlActions.onPrevious) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_skip_previous),
                             contentDescription = "Previous Chapter",
@@ -464,7 +486,7 @@ fun PlayerScreen(
                         )
                     }
 
-                    IconButton(onClick = onRewindClick) {
+                    IconButton(onClick = { playerControlActions.onRewindBy(10.seconds) }) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_replay_30),
                             contentDescription = "Rewind 10s",
@@ -475,7 +497,13 @@ fun PlayerScreen(
 
                     // Play / Pause Button
                     Surface(
-                        onClick = onPlayPauseClick,
+                        onClick = {
+                            if (uiState.isPlaying) {
+                                playerControlActions.onPausePress()
+                            } else {
+                                playerControlActions.onPlayPress()
+                            }
+                        },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -486,7 +514,7 @@ fun PlayerScreen(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            if (isSeeking) {
+                            if (uiState.isSeeking) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(32.dp),
                                     color = MaterialTheme.colorScheme.onPrimary,
@@ -495,16 +523,16 @@ fun PlayerScreen(
                             } else {
                                 Icon(
                                     painter = painterResource(
-                                        if (isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
+                                        if (uiState.isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
                                     ),
-                                    contentDescription = if (isPlaying) "Pause" else "Play",
+                                    contentDescription = if (uiState.isPlaying) "Pause" else "Play",
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
                         }
                     }
 
-                    IconButton(onClick = onForwardClick) {
+                    IconButton(onClick = { playerControlActions.onAdvanceBy(10.seconds) }) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_forward_30),
                             contentDescription = "Forward 10s",
@@ -513,7 +541,7 @@ fun PlayerScreen(
                         )
                     }
 
-                    IconButton(onClick = onNextChapterClick) {
+                    IconButton(onClick = playerControlActions.onNext) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_skip_next),
                             contentDescription = "Next Chapter",
@@ -538,5 +566,30 @@ private fun Duration.formatTime(): String {
         "${remainingHours}:${remainingMinutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}"
     } else {
         "${remainingMinutes}:${remainingSeconds.toString().padStart(2, '0')}"
+    }
+}
+
+@DevicePreviews
+@Composable
+private fun PlayerScreenContentPreview() {
+    AppTheme {
+        PlayerScreenContent(
+            uiState = PlayerUiState(
+                book = PreviewUtil.sampleBook1,
+                chapter = PreviewUtil.sampleChapters.firstOrNull()
+            ),
+            playerControlActions = PlayerControlActions(
+                onPlayPress = {},
+                onPausePress = {},
+                onAdvanceBy = {},
+                onRewindBy = {},
+                onSeekingStarted = {},
+                onSeekingFinished = {},
+                onNext = {},
+                onPrevious = {}
+            ),
+            onBookmarkToggle = {},
+            onBackClick = {}
+        )
     }
 }

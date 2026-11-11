@@ -16,11 +16,18 @@ import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+
+data class HomeUiState(
+    val books: List<BookInfo> = emptyList(),
+    val tags: List<TagInfo> = emptyList(),
+    val selectedTag: TagInfo? = null,
+    val recentBook: BookInfo? = null,
+    val isImporting: Boolean = false
+)
 
 class HomeViewModel(
     private val bookRepository: BookRepository,
@@ -30,19 +37,16 @@ class HomeViewModel(
 ) : ViewModel() {
 
     private val _isImporting = MutableStateFlow(false)
-    val isImporting: StateFlow<Boolean> = _isImporting.asStateFlow()
-
     private val _selectedTag = MutableStateFlow<TagInfo?>(null)
-    val selectedTag: StateFlow<TagInfo?> = _selectedTag.asStateFlow()
 
-    val tags: StateFlow<List<TagInfo>> = tagRepository.tags()
+    private val tagsFlow: StateFlow<List<TagInfo>> = tagRepository.tags()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
 
-    val books: StateFlow<List<BookInfo>> = combine(
+    private val booksFlow: StateFlow<List<BookInfo>> = combine(
         bookRepository.books(),
         _selectedTag
     ) { allBooks, tag ->
@@ -57,7 +61,7 @@ class HomeViewModel(
         initialValue = emptyList()
     )
 
-    val recentBook: StateFlow<BookInfo?> = bookRepository.books()
+    private val recentBookFlow: StateFlow<BookInfo?> = bookRepository.books()
         .combine(_selectedTag) { allBooks, _ ->
             allBooks.maxByOrNull { it.lastPlayedAt ?: it.importedAt }
         }.stateIn(
@@ -65,6 +69,26 @@ class HomeViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = null
         )
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        booksFlow,
+        tagsFlow,
+        _selectedTag,
+        recentBookFlow,
+        _isImporting
+    ) { books, tags, selectedTag, recentBook, isImporting ->
+        HomeUiState(
+            books = books,
+            tags = tags,
+            selectedTag = selectedTag,
+            recentBook = recentBook,
+            isImporting = isImporting
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = HomeUiState()
+    )
 
     fun importBook(file: PlatformFile) {
         viewModelScope.launch {

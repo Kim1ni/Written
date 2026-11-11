@@ -32,18 +32,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.BookInfo
+import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.ui.components.BookImage
@@ -52,6 +55,7 @@ import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_arrow_back
 import written.shared.generated.resources.ic_favorite_filled
@@ -59,11 +63,45 @@ import written.shared.generated.resources.ic_favorite_outlined
 import written.shared.generated.resources.ic_more_vert
 import written.shared.generated.resources.ic_play
 
-@OptIn(ExperimentalGridApi::class)
 @Composable
 fun BookDetailsScreen(
-    book: BookInfo?,
-    chapters: List<ChapterInfo>,
+    bookId: BookInfoId,
+    onBackClick: () -> Unit,
+    onPlayChapter: (BookInfo, ChapterInfo, List<ChapterInfo>) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: BookDetailsViewModel = koinViewModel()
+) {
+    LaunchedEffect(bookId) {
+        viewModel.loadBook(bookId)
+    }
+
+    val uiState by viewModel.uiState.collectAsState()
+
+    BookDetailsScreenContent(
+        uiState = uiState,
+        onBackClick = onBackClick,
+        onPlayClick = {
+            val book = uiState.book
+            if (book != null && uiState.chapters.isNotEmpty()) {
+                onPlayChapter(book, uiState.chapters.first(), uiState.chapters)
+            }
+        },
+        onChapterClick = { chapter ->
+            val book = uiState.book
+            if (book != null) {
+                onPlayChapter(book, chapter, uiState.chapters)
+            }
+        },
+        onFavoriteToggle = viewModel::toggleFavorite,
+        onBookmarkToggle = viewModel::toggleBookmark,
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalGridApi::class)
+@Composable
+fun BookDetailsScreenContent(
+    uiState: BookDetailsUiState,
     onBackClick: () -> Unit,
     onPlayClick: () -> Unit,
     onChapterClick: (ChapterInfo) -> Unit,
@@ -76,6 +114,9 @@ fun BookDetailsScreen(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.fillMaxSize()
     ) {
+        val book = uiState.book
+        val chapters = uiState.chapters
+
         if (book == null) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -105,7 +146,6 @@ fun BookDetailsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .blur(36.dp)
-                        .graphicsLayer { alpha = 0.35f }
                 )
             }
 
@@ -132,8 +172,8 @@ fun BookDetailsScreen(
                         area("chapters", row = 2, column = 1)
                         gap(32.dp)
                     } else {
-                        column(360.dp) // Fixed left column width matching podcast/book showcase
-                        column(Fr(1f))  // Flexible right column for chapters
+                        column(if (constraints.maxWidth > 1000) constraints.maxWidth.toDp() / 3 else 320.dp)
+                        column(Fr(1f))
                         area("details", row = 1, column = 1)
                         area("chapters", row = 1, column = 2)
                         gap(32.dp)
@@ -315,7 +355,8 @@ fun BookChapters(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
             modifier = Modifier
@@ -339,7 +380,7 @@ fun BookChapters(
                 chapter = chapter,
                 onClick = { onChapterClick(chapter) },
                 onBookmarkToggle = { onBookmarkToggle(chapter.id) },
-                modifier = Modifier.widthIn(288.dp, 850.dp)
+                modifier = modifier.widthIn(288.dp, 850.dp)
             )
             HorizontalDivider(
                 modifier = Modifier
@@ -353,11 +394,13 @@ fun BookChapters(
 
 @DevicePreviews
 @Composable
-private fun BookDetailsScreenPreview() {
+private fun BookDetailsScreenContentPreview() {
     AppTheme {
-        BookDetailsScreen(
-            book = PreviewUtil.sampleBook1,
-            chapters = PreviewUtil.sampleChapters,
+        BookDetailsScreenContent(
+            uiState = BookDetailsUiState(
+                book = PreviewUtil.sampleBook1,
+                chapters = PreviewUtil.sampleChapters
+            ),
             onBackClick = {},
             onPlayClick = {},
             onChapterClick = {},

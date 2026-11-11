@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kmp.written.domain.player.models.ChapterPlayerState
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_arrow_back
@@ -59,30 +60,34 @@ import written.shared.generated.resources.ic_pause
 import written.shared.generated.resources.ic_play
 import written.shared.generated.resources.ic_record_voice_order
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun ChapterTextView(
-    chapterTitle: String,
-    currentChapterIndex: Int,
-    totalChaptersCount: Int,
-    sentences: List<String>,
-    currentSentenceIndex: Int,
-    isPlaying: Boolean,
-    isSeeking: Boolean = false,
-    progressFraction: Float,
-    timeElapsed: Duration,
-    totalDuration: Duration,
-    selectedVoiceName: String,
-    playbackSpeed: Float,
+    playerState: ChapterPlayerState,
+    playerControlActions: PlayerControlActions,
     onSentenceClick: (Int) -> Unit,
-    onSeek: (Float) -> Unit,
-    onPlayPauseClick: () -> Unit,
     onSpeedClick: () -> Unit,
     onVoiceClick: () -> Unit,
     onQueueClick: () -> Unit = {},
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val chapterTitle = playerState.currentChapter?.title ?: "Chapter"
+    val sentences = playerState.sentences
+    val currentSentenceIndex = playerState.currentSentenceIndex
+    val isPlaying = playerState.isPlaying
+    val isSeeking = playerState.isSeeking
+    val timeElapsed = playerState.timeElapsed
+    val totalDuration = playerState.totalDuration
+    val selectedVoiceName = playerState.playbackVoice?.name ?: "Voice"
+    val playbackSpeed = playerState.playbackSpeed
+    val currentChapterIndex = playerState.currentChapterIndex
+    val totalChaptersCount = playerState.totalChaptersInBook
+    val progressFraction = if (totalDuration > Duration.ZERO) {
+        (timeElapsed / totalDuration).toFloat().coerceIn(0f, 1f)
+    } else 0f
+
     Box(modifier = modifier.fillMaxSize()) {
         // LAYER 1: Background
         Surface(
@@ -233,9 +238,17 @@ fun ChapterTextView(
 
                 Slider(
                     value = currentFraction,
-                    onValueChange = { sliderPosition = it },
+                    onValueChange = {
+                        sliderPosition = it
+                        playerControlActions.onSeekingStarted()
+                    },
                     onValueChangeFinished = {
-                        sliderPosition?.let { onSeek(it) }
+                        sliderPosition?.let { fraction ->
+                            if (totalDuration > Duration.ZERO) {
+                                val targetMs = (totalDuration.inWholeMilliseconds * fraction.coerceIn(0f, 1f)).toLong()
+                                playerControlActions.onSeekingFinished(targetMs.milliseconds)
+                            }
+                        }
                         sliderPosition = null
                     },
                     colors = SliderDefaults.colors(
@@ -309,7 +322,9 @@ fun ChapterTextView(
                         modifier = Modifier.padding(4.dp)
                     ) {
                         Surface(
-                            onClick = onPlayPauseClick,
+                            onClick = {
+                                if (isPlaying) playerControlActions.onPausePress() else playerControlActions.onPlayPress()
+                            },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,

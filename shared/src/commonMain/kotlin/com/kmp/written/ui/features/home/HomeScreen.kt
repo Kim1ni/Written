@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
@@ -31,6 +30,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,21 +50,34 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_add
 import written.shared.generated.resources.ic_done
 
 @Composable
 fun HomeScreen(
-    books: List<BookInfo>,
-    tags: List<TagInfo>,
-    selectedTag: TagInfo?,
-    recentBook: BookInfo?,
+    onBookClick: (BookInfo) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = koinViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    HomeScreenContent(
+        uiState = uiState,
+        onTagSelect = viewModel::selectTag,
+        onBookClick = onBookClick,
+        onImportFile = viewModel::importBook,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun HomeScreenContent(
+    uiState: HomeUiState,
     onTagSelect: (TagInfo) -> Unit,
     onBookClick: (BookInfo) -> Unit,
     onImportFile: (PlatformFile) -> Unit,
-    modifier: Modifier = Modifier,
-    isImporting: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val filePickerLauncher = rememberFilePickerLauncher(
         type = FileKitType.File(BookFormat.entries.map { it.value })
@@ -95,7 +109,7 @@ fun HomeScreen(
 
                 Button(
                     onClick = { filePickerLauncher.launch() },
-                    enabled = !isImporting,
+                    enabled = !uiState.isImporting,
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -103,7 +117,7 @@ fun HomeScreen(
                     ),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    if (isImporting) {
+                    if (uiState.isImporting) {
                         CircularProgressIndicator(
                             color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(20.dp),
@@ -118,26 +132,26 @@ fun HomeScreen(
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isImporting) "Importing..." else "Import",
+                        text = if (uiState.isImporting) "Importing..." else "Import",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
 
-            if (isImporting) {
+            if (uiState.isImporting) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            if (tags.isNotEmpty()) {
+            if (uiState.tags.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical = 8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    tags.forEach { tag ->
-                        val isSelected = selectedTag?.id == tag.id
+                    uiState.tags.forEach { tag ->
+                        val isSelected = uiState.selectedTag?.id == tag.id
                         val chipBg = if (isSelected) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
@@ -179,7 +193,7 @@ fun HomeScreen(
                 }
             }
 
-            if (books.isEmpty()) {
+            if (uiState.books.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -202,12 +216,12 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     recentReads(
-                        recentBook = recentBook,
+                        recentBook = uiState.recentBook,
                         onBookClick = onBookClick
                     )
 
                     bookItems(
-                        books = books,
+                        books = uiState.books,
                         onBookClick = onBookClick
                     )
                 }
@@ -262,21 +276,22 @@ fun LazyGridScope.bookItems(
     items(books) { book ->
         BookGridCard(
             book = book,
-            onClick = { onBookClick(book) },
-            modifier = Modifier.widthIn(160.dp, 240.dp)
+            onClick = { onBookClick(book) }
         )
     }
 }
 
 @DevicePreviews
 @Composable
-private fun HomeScreenPreview() {
+private fun HomeScreenContentPreview() {
     AppTheme {
-        HomeScreen(
-            books = PreviewUtil.sampleBooks,
-            tags = PreviewUtil.sampleTags,
-            selectedTag = PreviewUtil.sampleTag1,
-            recentBook = PreviewUtil.sampleBook1,
+        HomeScreenContent(
+            uiState = HomeUiState(
+                books = PreviewUtil.sampleBooks,
+                tags = PreviewUtil.sampleTags,
+                selectedTag = PreviewUtil.sampleTag1,
+                recentBook = PreviewUtil.sampleBook1
+            ),
             onTagSelect = {},
             onBookClick = {},
             onImportFile = {}

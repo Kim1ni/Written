@@ -18,29 +18,43 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.AuthorInfo
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookListItemCard
 import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.components.SearchFilter
 import com.kmp.written.ui.components.SearchFilterItem
 import com.kmp.written.ui.components.SearchInput
 import com.kmp.written.ui.theme.AppTheme
-import com.kmp.written.ui.components.PreviewUtil
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun SearchScreen(
-    searchQuery: String,
-    selectedFilter: SearchFilter?,
-    searchResults: List<BookInfo>,
-    authors: List<AuthorInfo>,
-    tags: List<TagInfo>,
+    onBookClick: (BookInfo) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SearchViewModel = koinViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    SearchScreenContent(
+        uiState = uiState,
+        onQueryChange = viewModel::onQueryChange,
+        onFilterSelect = viewModel::onFilterSelect,
+        onBookClick = onBookClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun SearchScreenContent(
+    uiState: SearchUiState,
     onQueryChange: (String) -> Unit,
     onFilterSelect: (SearchFilter) -> Unit,
     onBookClick: (BookInfo) -> Unit,
@@ -58,7 +72,7 @@ fun SearchScreen(
                 .padding(top = 16.dp)
         ) {
             SearchInput(
-                query = searchQuery,
+                query = uiState.searchQuery,
                 onQueryChange = onQueryChange,
                 onSearch = { onQueryChange(it) },
                 onClearClick = { onQueryChange("") },
@@ -70,7 +84,7 @@ fun SearchScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            val isSearching = searchQuery.isNotBlank() || selectedFilter != null
+            val isSearching = uiState.searchQuery.isNotBlank() || uiState.selectedFilter != null
 
             if (!isSearching) {
                 LazyColumn(
@@ -81,24 +95,24 @@ fun SearchScreen(
                         .widthIn(288.dp, 850.dp)
                         .fillMaxWidth()
                 ) {
-                    if (authors.isNotEmpty()) {
+                    if (uiState.authors.isNotEmpty()) {
                         authors(
-                            authors = authors,
-                            selectedFilter = selectedFilter,
+                            authors = uiState.authors,
+                            selectedFilter = uiState.selectedFilter,
                             onFilterSelect = onFilterSelect
                         )
                     }
 
-                    if (tags.isNotEmpty()) {
+                    if (uiState.tags.isNotEmpty()) {
                         tagsAndGenres(
-                            tags = tags,
-                            selectedFilter = selectedFilter,
+                            tags = uiState.tags,
+                            selectedFilter = uiState.selectedFilter,
                             onFilterSelect = onFilterSelect
                         )
                     }
 
                     allBooks(
-                        searchResults = searchResults,
+                        searchResults = uiState.searchResults,
                         onBookClick = onBookClick
                     )
                 }
@@ -114,14 +128,14 @@ fun SearchScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Search Results (${searchResults.size})",
+                                text = "Search Results (${uiState.searchResults.size})",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
-                    items(searchResults) { book ->
+                    items(uiState.searchResults) { book ->
                         BookListItemCard(
                             book = book,
                             onClick = { onBookClick(book) }
@@ -233,14 +247,16 @@ fun LazyListScope.allBooks(
 
 @DevicePreviews
 @Composable
-private fun SearchScreenPreview() {
+private fun SearchScreenContentPreview() {
     AppTheme {
-        SearchScreen(
-            searchQuery = "",
-            selectedFilter = null,
-            searchResults = PreviewUtil.sampleBooks,
-            authors = listOf(PreviewUtil.sampleAuthor1, PreviewUtil.sampleAuthor2, PreviewUtil.sampleAuthor1, PreviewUtil.sampleAuthor2),
-            tags = listOf(PreviewUtil.sampleTag1, PreviewUtil.sampleTag2, PreviewUtil.sampleTag1, PreviewUtil.sampleTag2),
+        SearchScreenContent(
+            uiState = SearchUiState(
+                searchQuery = "",
+                selectedFilter = null,
+                searchResults = PreviewUtil.sampleBooks,
+                authors = listOf(PreviewUtil.sampleAuthor1, PreviewUtil.sampleAuthor2),
+                tags = listOf(PreviewUtil.sampleTag1, PreviewUtil.sampleTag2)
+            ),
             onQueryChange = {},
             onFilterSelect = {},
             onBookClick = {}
