@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -26,6 +27,7 @@ import com.kmp.written.domain.models.AuthorInfo
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookListItemCard
+import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.SearchFilter
 import com.kmp.written.ui.components.SearchFilterItem
 import com.kmp.written.ui.components.SearchInput
@@ -50,6 +52,7 @@ fun SearchScreen(
         modifier = modifier.fillMaxSize()
     ) {
         Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = 16.dp)
@@ -59,7 +62,10 @@ fun SearchScreen(
                 onQueryChange = onQueryChange,
                 onSearch = { onQueryChange(it) },
                 onClearClick = { onQueryChange("") },
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .widthIn(288.dp, 850.dp)
+                    .fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -69,7 +75,11 @@ fun SearchScreen(
             if (!isSearching) {
                 LazyColumn(
                     contentPadding = PaddingValues(bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp)
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .widthIn(288.dp, 850.dp)
+                        .fillMaxWidth()
                 ) {
                     if (authors.isNotEmpty()) {
                         authors(
@@ -221,7 +231,7 @@ fun LazyListScope.allBooks(
 
 }
 
-@Preview
+@DevicePreviews
 @Composable
 private fun SearchScreenPreview() {
     AppTheme {
