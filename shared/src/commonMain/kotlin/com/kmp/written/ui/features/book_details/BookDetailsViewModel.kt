@@ -6,6 +6,8 @@ import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
+import com.kmp.written.domain.player.ChapterPlayer
+import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.domain.repositories.BookRepository
 import com.kmp.written.domain.repositories.ChapterRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,7 +28,8 @@ data class BookDetailsUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookDetailsViewModel(
     private val bookRepository: BookRepository,
-    private val chapterRepository: ChapterRepository
+    private val chapterRepository: ChapterRepository,
+    private val chapterPlayer: ChapterPlayer
 ) : ViewModel() {
 
     private val _selectedBookId = MutableStateFlow<BookInfoId?>(null)
@@ -67,6 +70,30 @@ class BookDetailsViewModel(
 
     fun loadBook(bookId: BookInfoId) {
         _selectedBookId.value = bookId
+    }
+
+    fun listen(): ChapterInfo? {
+        val currentBook = uiState.value.book ?: return null
+        val chapters = uiState.value.chapters
+        if (chapters.isEmpty()) return null
+
+        val lastPlayed = currentBook.lastPlayedChapter
+        val targetChapter = if (lastPlayed != null) {
+            chapters.find { it.id == lastPlayed.id } ?: chapters.first()
+        } else {
+            chapters.first()
+        }
+
+        val targetPlayerChapter = PlayerChapter(currentBook, targetChapter)
+        chapterPlayer.play(targetPlayerChapter)
+        return targetChapter
+    }
+
+    fun playChapter(chapter: ChapterInfo): ChapterInfoId? {
+        val currentBook = uiState.value.book ?: return null
+        val targetPlayerChapter = PlayerChapter(currentBook, chapter)
+        chapterPlayer.play(targetPlayerChapter)
+        return chapter.id
     }
 
     fun toggleFavorite() {

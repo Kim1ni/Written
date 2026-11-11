@@ -131,7 +131,8 @@ fun PlayerScreenContent(
     var isTextViewMode by remember { mutableStateOf(false) }
 
     val book = uiState.book
-    val chapter = uiState.chapter
+    val chapter = uiState.playingChapter
+    val chapterIsBookmarked = uiState.chapter?.isBookmarked
 
     if (showVoiceSheet) {
         VoiceSelectionBottomSheet(
@@ -150,7 +151,7 @@ fun PlayerScreenContent(
     if (showQueueSheet) {
         QueueBottomSheet(
             queue = uiState.queue,
-            currentChapterUid = chapter?.id?.value,
+            currentChapterUid = chapter?.uid?.value,
             onChapterSelect = { selectedChapter ->
                 onChapterSelect(selectedChapter)
                 showQueueSheet = false
@@ -228,7 +229,7 @@ fun PlayerScreenContent(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        if (chapter?.isBookmarked == true) "Remove Bookmark" else "Bookmark Chapter"
+                                        if (chapterIsBookmarked == true) "Remove Bookmark" else "Bookmark Chapter"
                                     )
                                 },
                                 onClick = {
@@ -238,7 +239,7 @@ fun PlayerScreenContent(
                                 leadingIcon = {
                                     Icon(
                                         painter = painterResource(
-                                            if (chapter?.isBookmarked == true) Res.drawable.ic_bookmark_filled
+                                            if (chapterIsBookmarked == true) Res.drawable.ic_bookmark_filled
                                             else Res.drawable.ic_bookmark_outlined
                                         ),
                                         contentDescription = null
@@ -276,8 +277,8 @@ fun PlayerScreenContent(
                             .aspectRatio(0.6188f)
                     ) {
                         BookImage(
-                            coverPath = book?.coverFilePath,
-                            contentDescription = book?.title ?: "Cover",
+                            coverPath = chapter?.bookCoverFilePath,
+                            contentDescription = chapter?.title ?: "Cover",
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -321,6 +322,7 @@ fun PlayerScreenContent(
                             softWrap = false,
                             maxLines = 1,
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .basicMarquee(
                                     iterations = if (uiState.isPlaying) Int.MAX_VALUE else 0,
                                     repeatDelayMillis = 0,

@@ -7,7 +7,7 @@ import java.io.File
 
 fun getDatabaseBuilder(): RoomDatabase.Builder<AppDatabase> {
     val dbFile = File(
-        System.getProperty("java.io.tmpdir"),
+        System.getProperty("user.home"),
         AppDatabase.APP_DATABASE_NAME
     )
     return Room.databaseBuilder<AppDatabase>(

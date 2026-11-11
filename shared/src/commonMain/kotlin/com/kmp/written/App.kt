@@ -92,9 +92,8 @@ fun App() {
                 BookDetailsScreen(
                     bookId = route.bookId,
                     onBackClick = { appState.navigateBack() },
-                    onPlayChapter = { book, chapter, _ ->
-                        playerViewModel.playChapter(book, chapter)
-                        appState.navigateTo(Player(book.id, chapter.id))
+                    onNavigateToPlayer = { bookId, chapterId ->
+                        appState.navigateTo(Player(bookId, chapterId))
                     }
                 )
             }
@@ -132,22 +131,18 @@ fun App() {
                     }
 
                     val playingChapter = playerUiState.playerState.currentChapter
-                    val activeBook = playerUiState.book
 
-                    if (appState.canShowMiniPlayerBar && (playingChapter != null || activeBook != null)) {
-                        if (activeBook != null) {
-                            BottomPlayerBar(
-                                book = activeBook,
-                                chapterTitle = playingChapter?.title ?: "Chapter 1",
-                                isPlaying = playerUiState.isPlaying,
-                                isSeeking = playerUiState.isSeeking,
-                                onPlayPauseClick = { playerViewModel.togglePlayPause() },
-                                onRewindClick = { playerViewModel.rewind10s() },
-                                onBarClick = {
-                                    appState.navigateTo(Player(activeBook.id, playingChapter?.uid))
-                                }
-                            )
-                        }
+                    if (appState.canShowMiniPlayerBar && playingChapter != null) {
+                        BottomPlayerBar(
+                            chapter = playingChapter,
+                            isPlaying = playerUiState.isPlaying,
+                            isSeeking = playerUiState.isSeeking,
+                            onPlayPauseClick = { playerViewModel.togglePlayPause() },
+                            onRewindClick = { playerViewModel.rewind10s() },
+                            onBarClick = {
+                                appState.navigateTo(Player(playingChapter.bookId, playingChapter.uid))
+                            }
+                        )
                     }
 
                     if (!appState.isShowingRail && isMainTab) {

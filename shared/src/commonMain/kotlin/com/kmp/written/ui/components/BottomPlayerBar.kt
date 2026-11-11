@@ -24,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.kmp.written.domain.models.BookInfo
+import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
@@ -34,8 +34,7 @@ import written.shared.generated.resources.ic_replay_30
 
 @Composable
 fun BottomPlayerBar(
-    book: BookInfo,
-    chapterTitle: String,
+    chapter: PlayerChapter,
     isPlaying: Boolean,
     isSeeking: Boolean = false,
     onPlayPauseClick: () -> Unit,
@@ -59,8 +58,8 @@ fun BottomPlayerBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             BookImage(
-                coverPath = book.coverFilePath,
-                contentDescription = book.title,
+                coverPath = chapter.bookCoverFilePath,
+                contentDescription = chapter.bookName,
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(8.dp))
@@ -72,7 +71,7 @@ fun BottomPlayerBar(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = chapterTitle.ifEmpty { "Chapter 1" },
+                    text = chapter.title.ifEmpty { "Chapter 1" },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -81,7 +80,7 @@ fun BottomPlayerBar(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = book.title,
+                    text = chapter.bookName,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -124,8 +123,7 @@ private fun BottomPlayerBarPreview() {
     AppTheme {
         Surface {
             BottomPlayerBar(
-                book = PreviewUtil.sampleBook1,
-                chapterTitle = "Chapter 1: The Reaping",
+                chapter = PlayerChapter(PreviewUtil.sampleBook1, PreviewUtil.sampleChapters.first()),
                 isPlaying = true,
                 onPlayPauseClick = {},
                 onRewindClick = {},

@@ -253,7 +253,15 @@ class ChapterPlayerImpl(
 
         coroutineScope.launch {
             queueRepository.enqueue(chapters)
-            startChapter(chapters.first(), positionMs = 0L)
+            val firstChapter = chapters.first()
+            val duration = firstChapter.duration
+            val played = firstChapter.playedDuration
+            val resumeMs = if (played > Duration.ZERO && (duration == null || played < duration)) {
+                played.inWholeMilliseconds
+            } else {
+                0L
+            }
+            startChapter(firstChapter, positionMs = resumeMs)
         }
     }
 
@@ -273,7 +281,14 @@ class ChapterPlayerImpl(
             val nextChapter = queueRepository.stepNext()
             if (nextChapter != null) {
                 logger.i { "Stepped to next chapter in queue: '${nextChapter.title}'" }
-                startChapter(nextChapter, positionMs = 0L)
+                val duration = nextChapter.duration
+                val played = nextChapter.playedDuration
+                val resumeMs = if (played > Duration.ZERO && (duration == null || played < duration)) {
+                    played.inWholeMilliseconds
+                } else {
+                    0L
+                }
+                startChapter(nextChapter, positionMs = resumeMs)
             } else {
                 logger.i { "No next chapter in queue. Stopping playback." }
                 stop()

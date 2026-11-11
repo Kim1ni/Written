@@ -9,6 +9,7 @@ import com.kmp.written.domain.models.VoiceInfo
 import com.kmp.written.domain.player.ChapterPlayer
 import com.kmp.written.domain.player.models.ChapterPlayerState
 import com.kmp.written.domain.player.models.PlayerChapter
+import com.kmp.written.domain.repositories.BookRepository
 import com.kmp.written.domain.repositories.ChapterRepository
 import com.kmp.written.domain.repositories.VoiceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 data class PlayerUiState(
@@ -26,6 +28,7 @@ data class PlayerUiState(
     val playerState: ChapterPlayerState = ChapterPlayerState(),
     val voices: List<VoiceInfo> = emptyList()
 ) {
+    val playingChapter: PlayerChapter? get() = playerState.currentChapter
     val isPlaying: Boolean get() = playerState.isPlaying
     val isSeeking: Boolean get() = playerState.isSeeking
     val progressFraction: Float
@@ -75,13 +78,6 @@ class PlayerViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = PlayerUiState()
     )
-
-    fun playChapter(book: BookInfo, chapter: ChapterInfo) {
-        activeBook.value = book
-        activeChapter.value = chapter
-        val playerChapter = PlayerChapter(book, chapter)
-        chapterPlayer.play(playerChapter)
-    }
 
     fun onPlay() {
         chapterPlayer.play()

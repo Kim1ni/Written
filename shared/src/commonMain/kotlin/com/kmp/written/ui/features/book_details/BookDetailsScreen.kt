@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.BookInfoId
@@ -67,7 +68,7 @@ import written.shared.generated.resources.ic_play
 fun BookDetailsScreen(
     bookId: BookInfoId,
     onBackClick: () -> Unit,
-    onPlayChapter: (BookInfo, ChapterInfo, List<ChapterInfo>) -> Unit,
+    onNavigateToPlayer: (BookInfoId, ChapterInfoId) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BookDetailsViewModel = koinViewModel()
 ) {
@@ -81,15 +82,17 @@ fun BookDetailsScreen(
         uiState = uiState,
         onBackClick = onBackClick,
         onPlayClick = {
+            val targetChapter = viewModel.listen()
             val book = uiState.book
-            if (book != null && uiState.chapters.isNotEmpty()) {
-                onPlayChapter(book, uiState.chapters.first(), uiState.chapters)
+            if (book != null && targetChapter != null) {
+                onNavigateToPlayer(book.id, targetChapter.id)
             }
         },
         onChapterClick = { chapter ->
             val book = uiState.book
-            if (book != null) {
-                onPlayChapter(book, chapter, uiState.chapters)
+            val playedChapterId = viewModel.playChapter(chapter)
+            if (book != null && playedChapterId != null) {
+                onNavigateToPlayer(book.id, playedChapterId)
             }
         },
         onFavoriteToggle = viewModel::toggleFavorite,
@@ -302,6 +305,13 @@ fun BookDetails(
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        val lastPlayed = book.lastPlayedChapter
+        val buttonText = if (lastPlayed != null && lastPlayed.title.isNotBlank()) {
+            "Continue: ${lastPlayed.title}"
+        } else {
+            "Listen"
+        }
+
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -322,9 +332,11 @@ fun BookDetails(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Listen",
+                    text = buttonText,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -380,7 +392,7 @@ fun BookChapters(
                 chapter = chapter,
                 onClick = { onChapterClick(chapter) },
                 onBookmarkToggle = { onBookmarkToggle(chapter.id) },
-                modifier = modifier.widthIn(288.dp, 850.dp)
+                modifier = Modifier.widthIn(288.dp, 850.dp)
             )
             HorizontalDivider(
                 modifier = Modifier
