@@ -1,5 +1,6 @@
 package com.kmp.written.data.impl.repositories
 
+import co.touchlab.kermit.Logger
 import com.kmp.written.data.database.daos.VoiceDao
 import com.kmp.written.data.database.entities.Voice
 import com.kmp.written.data.impl.downloader.OnnxMetadataInjector
@@ -18,6 +19,7 @@ import io.github.vinceglb.filekit.exists
 import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.resolve
 import io.github.vinceglb.filekit.size
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,17 +34,21 @@ class VoiceRepositoryImpl(
     private val voiceDao: VoiceDao
 ) : VoiceRepository {
 
+    private val logger = Logger.withTag("VoiceRepositoryImpl")
     private val downloadJobs = mutableMapOf<VoiceInfoId, Job>()
     private val coroutineScope = CoroutineScope(Dispatchers.IO)
 
     override fun observeVoice(voiceId: VoiceInfoId): Flow<VoiceInfo?> {
         return voiceDao.observeVoice(voiceId).map { entity ->
             if (entity == null) return@map null
-            val domain = entity.toDomain()
-            if (domain.downloadFinished() && !isVoiceValidOnDisk(entity.modelFilePath, entity.configFilePath)) {
-                coroutineScope.launch {
-                    voiceDao.upsertDownloadProgress(entity.id, 0L, 0L)
-                }
+            val resolvedModelPath = resolveAbsolutePath(entity.modelFilePath)
+            val resolvedConfigPath = resolveAbsolutePath(entity.configFilePath)
+            val domain = entity.copy(
+                modelFilePath = resolvedModelPath,
+                configFilePath = resolvedConfigPath
+            ).toDomain()
+
+            if (domain.downloadFinished() && !isVoiceValidOnDisk(resolvedModelPath, resolvedConfigPath)) {
                 domain.copy(downloadedBytes = 0L)
             } else {
                 domain
@@ -58,14 +64,17 @@ class VoiceRepositoryImpl(
                 }
             }
             list.map { entity ->
-                val voiceInfo = entity.toDomain()
-                if (voiceInfo.downloadFinished() && !isVoiceValidOnDisk(entity.modelFilePath, entity.configFilePath)) {
-                    coroutineScope.launch {
-                        voiceDao.upsertDownloadProgress(entity.id, 0L, 0L)
-                    }
-                    voiceInfo.copy(downloadedBytes = 0L)
+                val resolvedModelPath = resolveAbsolutePath(entity.modelFilePath)
+                val resolvedConfigPath = resolveAbsolutePath(entity.configFilePath)
+                val domain = entity.copy(
+                    modelFilePath = resolvedModelPath,
+                    configFilePath = resolvedConfigPath
+                ).toDomain()
+
+                if (domain.downloadFinished() && !isVoiceValidOnDisk(resolvedModelPath, resolvedConfigPath)) {
+                    domain.copy(downloadedBytes = 0L)
                 } else {
-                    voiceInfo
+                    domain
                 }
             }
         }
@@ -77,63 +86,76 @@ class VoiceRepositoryImpl(
         val (targetDir, _, _) = resolveLocalPaths(voice.id)
 
         val job = coroutineScope.launch {
-            downloader.downloadFilesAtomic(
-                files = listOf(
-                    DownloadSpec(
-                        url = voice.modelUrl,
-                        relativeFileName = MODEL_FILE_NAME,
-                        weight = 0.9f
+            try {
+                downloader.downloadFilesAtomic(
+                    files = listOf(
+                        DownloadSpec(
+                            url = voice.modelUrl,
+                            relativeFileName = MODEL_FILE_NAME,
+                            weight = 0.9f
+                        ),
+                        DownloadSpec(
+                            url = voice.configUrl,
+                            relativeFileName = CONFIG_FILE_NAME,
+                            weight = 0.1f
+                        )
                     ),
-                    DownloadSpec(
-                        url = voice.configUrl,
-                        relativeFileName = CONFIG_FILE_NAME,
-                        weight = 0.1f
-                    )
-                ),
-                targetDirectory = targetDir.absolutePath()
-            ).collect { state ->
-                when (state) {
-                    is DownloadState.Downloading -> {
-                        voiceDao.upsertDownloadProgress(
-                            id = voice.id,
-                            downloadedBytes = state.bytesDownloaded,
-                            totalDownloadableBytes = state.totalDownloadableBytes
-                        )
-                    }
-
-                    is DownloadState.Downloaded -> {
-                        val downloadsRootDir = PlatformFile(state.destinationPath)
-                        OnnxMetadataInjector.processPiperModelDir(downloadsRootDir)
-
-                        val downloadedModel = downloadsRootDir.resolve(MODEL_FILE_NAME)
-                        val downloadedConfig = downloadsRootDir.resolve(CONFIG_FILE_NAME)
-
-                        val totalBytes = downloadedModel.size() + downloadedConfig.size()
-
-                        voiceDao.upsertVoice(
-                            Voice(
+                    targetDirectory = targetDir.absolutePath()
+                ).collect { state ->
+                    when (state) {
+                        is DownloadState.Downloading -> {
+                            voiceDao.upsertDownloadProgress(
                                 id = voice.id,
-                                name = voice.name,
-                                description = voice.description,
-                                modelUrl = voice.modelUrl,
-                                configUrl = voice.configUrl,
-                                modelFilePath = downloadedModel.absolutePath(),
-                                configFilePath = downloadedConfig.absolutePath(),
-                                downloadedBytes = totalBytes,
-                                totalDownloadableBytes = totalBytes
+                                downloadedBytes = state.bytesDownloaded,
+                                totalDownloadableBytes = state.totalDownloadableBytes
                             )
-                        )
-                        downloadJobs.remove(voice.id)
-                    }
+                        }
 
-                    is DownloadState.Error -> {
-                        cancelVoiceDownload(voice)
-                        deleteLocalPaths(targetDir)
-                        throw Exception(state.message)
-                    }
+                        is DownloadState.Downloaded -> {
+                            val downloadsRootDir = PlatformFile(state.destinationPath)
+                            OnnxMetadataInjector.processPiperModelDir(downloadsRootDir)
 
-                    else -> {}
+                            val downloadedModel = downloadsRootDir.resolve(MODEL_FILE_NAME)
+                            val downloadedConfig = downloadsRootDir.resolve(CONFIG_FILE_NAME)
+
+                            val totalBytes = downloadedModel.size() + downloadedConfig.size()
+
+                            voiceDao.upsertVoice(
+                                Voice(
+                                    id = voice.id,
+                                    name = voice.name,
+                                    description = voice.description,
+                                    modelUrl = voice.modelUrl,
+                                    configUrl = voice.configUrl,
+                                    modelFilePath = downloadedModel.absolutePath(),
+                                    configFilePath = downloadedConfig.absolutePath(),
+                                    downloadedBytes = totalBytes,
+                                    totalDownloadableBytes = totalBytes
+                                )
+                            )
+                            downloadJobs.remove(voice.id)
+                        }
+
+                        is DownloadState.Error -> {
+                            logger.e { "Download error for '${voice.name}': ${state.message}" }
+                            voiceDao.upsertDownloadProgress(voice.id, 0L, 0L)
+                            deleteLocalPaths(targetDir)
+                            downloadJobs.remove(voice.id)
+                        }
+
+                        else -> {}
+                    }
                 }
+            } catch (e: CancellationException) {
+                logger.w { "Download cancelled for '${voice.name}'" }
+                voiceDao.upsertDownloadProgress(voice.id, 0L, 0L)
+                downloadJobs.remove(voice.id)
+                throw e
+            } catch (e: Exception) {
+                logger.e(e) { "Download failed for '${voice.name}'" }
+                voiceDao.upsertDownloadProgress(voice.id, 0L, 0L)
+                deleteLocalPaths(targetDir)
+                downloadJobs.remove(voice.id)
             }
         }
 
@@ -154,6 +176,17 @@ class VoiceRepositoryImpl(
         deleteLocalPaths(targetDir)
     }
 
+    private fun resolveAbsolutePath(filePath: String?): String {
+        if (filePath.isNullOrBlank()) return ""
+        val file = PlatformFile(filePath)
+        if (file.exists()) return filePath
+        if (storageDir.isNotBlank()) {
+            val resolved = PlatformFile(storageDir).resolve(filePath)
+            if (resolved.exists()) return resolved.absolutePath()
+        }
+        return filePath
+    }
+
     private suspend fun isVoiceValidOnDisk(modelFilePath: String?, configFilePath: String?): Boolean {
         if (modelFilePath.isNullOrBlank() || configFilePath.isNullOrBlank()) return false
         val modelFile = PlatformFile(modelFilePath)
@@ -171,16 +204,24 @@ class VoiceRepositoryImpl(
     }
 
     private suspend fun deleteLocalPaths(targetDir: PlatformFile) {
-        if (targetDir.exists()) {
-            targetDir.resolve(MODEL_FILE_NAME).delete()
-            targetDir.resolve(CONFIG_FILE_NAME).delete()
-            targetDir.delete()
+        try {
+            if (targetDir.exists()) {
+                targetDir.resolve(MODEL_FILE_NAME).delete()
+                targetDir.resolve(CONFIG_FILE_NAME).delete()
+                targetDir.delete(recursively = true)
+            }
+        } catch (e: Exception) {
+            logger.w(e) { "Failed to delete target directory: ${targetDir.absolutePath()}" }
         }
     }
 
     private fun resolveLocalPaths(voiceId: VoiceInfoId): Triple<PlatformFile, String, String> {
         val relativeVoiceFolder = "voices/${voiceId.value}"
-        val targetDir = PlatformFile(storageDir).resolve(relativeVoiceFolder)
+        val targetDir = if (storageDir.isNotBlank()) {
+            PlatformFile(storageDir).resolve(relativeVoiceFolder)
+        } else {
+            PlatformFile(relativeVoiceFolder)
+        }
 
         val relativeModelPath = "$relativeVoiceFolder/$MODEL_FILE_NAME"
         val relativeConfigFile = "$relativeVoiceFolder/$CONFIG_FILE_NAME"
