@@ -7,6 +7,7 @@ import com.kmp.written.domain.player.models.ChapterPlayerState
 import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.domain.player.models.toPlayerChapter
 import com.kmp.written.domain.player.pipeline.TtsAudioPipeline
+import com.kmp.written.domain.repositories.BookRepository
 import com.kmp.written.domain.repositories.ChapterRepository
 import com.kmp.written.domain.repositories.QueueRepository
 import com.kmp.written.domain.repositories.SettingsRepository
@@ -56,6 +57,7 @@ private fun <T1, T2, T3, T4, T5, T6, T7, T8, R> combine(
 class ChapterPlayerImpl(
     private val audioTts: TtsAudioPipeline,
     private val chapterRepository: ChapterRepository,
+    private val bookRepository: BookRepository,
     private val settingsRepository: SettingsRepository,
     private val queueRepository: QueueRepository,
 ) : ChapterPlayer {
@@ -160,6 +162,7 @@ class ChapterPlayerImpl(
         keepPaused: Boolean = false,
     ) {
         coroutineScope.launch {
+            bookRepository.updateBookLastPlayed(chapter.bookId, chapter.uid)
             val chapterText = chapterRepository.chapterText(chapter.uid)
             logger.i { "Starting '${chapter.title}' (${chapterText.length} chars) at ${positionMs}ms, keepPaused=$keepPaused" }
 
@@ -218,7 +221,6 @@ class ChapterPlayerImpl(
             return
         }
 
-        // Previously this threw inside a launch with no handler, which crashes on Android.
         val voice = currentState.playbackVoice ?: run {
             logger.w { "play() called but no voice is available" }
             return

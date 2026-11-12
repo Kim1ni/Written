@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,11 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,7 +48,6 @@ import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookGridCard
 import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.PreviewUtil
-import com.kmp.written.ui.components.RecentBookHeroCard
 import com.kmp.written.ui.theme.AppTheme
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -216,7 +219,7 @@ fun HomeScreenContent(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     recentReads(
-                        recentBook = uiState.recentBook,
+                        recentBooks = uiState.recentBooks,
                         onBookClick = onBookClick
                     )
 
@@ -241,23 +244,40 @@ fun LazyGridScope.fullWidthItem(key: Any? = null, contentType: Any? = null, cont
 )
 
 fun LazyGridScope.recentReads(
-    recentBook: BookInfo?,
+    recentBooks: List<BookInfo>,
     onBookClick: (BookInfo) -> Unit
 ) {
-    fullWidthItem {
-        Text(
-            text = "Recent reads",
-            style = MaterialTheme.typography.titleLarge
-        )
-    }
+    if (recentBooks.isEmpty()) return
 
-    if (recentBook != null) {
-        fullWidthItem {
-            RecentBookHeroCard(
-                book = recentBook,
-                onClick = { onBookClick(recentBook) },
-                modifier = Modifier.padding(bottom = 8.dp)
+    fullWidthItem {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Recently read",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 12.dp)
             )
+
+            val carouselState = rememberCarouselState(itemCount = { recentBooks.size })
+
+            HorizontalMultiBrowseCarousel(
+                state = carouselState,
+                preferredItemWidth = 299.dp,
+                itemSpacing = 12.dp,
+                contentPadding = PaddingValues(end = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp)
+            ) { index ->
+                val book = recentBooks[index]
+                BookGridCard(
+                    book = book,
+                    onClick = { onBookClick(book) },
+                    modifier = Modifier
+                        .width(299.dp)
+                        .maskClip(MaterialTheme.shapes.extraLarge)
+                )
+            }
         }
     }
 }
@@ -269,7 +289,9 @@ fun LazyGridScope.bookItems(
     fullWidthItem {
         Text(
             text = "Your other books",
-            style = MaterialTheme.typography.titleLarge
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 8.dp)
         )
     }
 
@@ -288,9 +310,9 @@ private fun HomeScreenContentPreview() {
         HomeScreenContent(
             uiState = HomeUiState(
                 books = PreviewUtil.sampleBooks,
+                recentBooks = PreviewUtil.sampleBooks.take(5),
                 tags = PreviewUtil.sampleTags,
-                selectedTag = PreviewUtil.sampleTag1,
-                recentBook = PreviewUtil.sampleBook1
+                selectedTag = PreviewUtil.sampleTag1
             ),
             onTagSelect = {},
             onBookClick = {},

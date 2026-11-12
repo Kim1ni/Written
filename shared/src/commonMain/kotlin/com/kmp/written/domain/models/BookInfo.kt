@@ -42,5 +42,6 @@ fun BookWithDetails.toDomain(): BookInfo = BookInfo(
     language = book.language,
     importedAt = book.importedAt,
     lastPlayedAt = book.lastPlayedAt,
+    lastPlayedChapter = lastPlayedChapterWithProgress?.toChapterInfo(),
     isFavorite = book.isFavorite
 )

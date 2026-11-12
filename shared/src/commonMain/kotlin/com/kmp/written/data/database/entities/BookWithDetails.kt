@@ -31,4 +31,11 @@ class BookWithDetails {
         )
     )
     var tags: List<Tag> = emptyList()
+
+    @Relation(
+        entity = Chapter::class,
+        parentColumns = ["lastPlayedChapterId"],
+        entityColumns = ["id"]
+    )
+    var lastPlayedChapterWithProgress: ChapterWithProgress? = null
 }

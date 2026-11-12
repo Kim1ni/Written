@@ -4,12 +4,14 @@ import com.kmp.written.data.database.daos.BookDao
 import com.kmp.written.data.database.entities.Book
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.BookInfoId
+import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.toDomain
 import com.kmp.written.domain.models.toEntity
 import com.kmp.written.domain.repositories.BookRepository
 import com.kmp.written.ui.components.SearchFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.time.Clock
 
 class BookRepositoryImpl(
     private val bookDao: BookDao
@@ -21,6 +23,10 @@ class BookRepositoryImpl(
 
     override fun books(): Flow<List<BookInfo>> {
         return bookDao.books().map { list -> list.map { it.toDomain() } }
+    }
+
+    override fun recentlyPlayedBooks(limit: Int): Flow<List<BookInfo>> {
+        return bookDao.recentlyPlayedBooks(limit).map { list -> list.map { it.toDomain() } }
     }
 
     override fun searchBooks(query: String, filter: SearchFilter?): Flow<List<BookInfo>> {
@@ -44,6 +50,7 @@ class BookRepositoryImpl(
                 language = book.language,
                 importedAt = book.importedAt,
                 lastPlayedAt = book.lastPlayedAt,
+                lastPlayedChapterId = book.lastPlayedChapter?.id,
                 isFavorite = book.isFavorite
             ),
             authors = book.authors.map { it.toEntity() },
@@ -65,5 +72,9 @@ class BookRepositoryImpl(
 
     override suspend fun toggleBookMadeFavorite(bookId: BookInfoId) {
         bookDao.toggleBookMadeFavorite(bookId)
+    }
+
+    override suspend fun updateBookLastPlayed(bookId: BookInfoId, chapterId: ChapterInfoId) {
+        bookDao.updateBookLastPlayed(bookId, chapterId, Clock.System.now())
     }
 }

@@ -23,9 +23,9 @@ import kotlin.time.Clock
 
 data class HomeUiState(
     val books: List<BookInfo> = emptyList(),
+    val recentBooks: List<BookInfo> = emptyList(),
     val tags: List<TagInfo> = emptyList(),
     val selectedTag: TagInfo? = null,
-    val recentBook: BookInfo? = null,
     val isImporting: Boolean = false
 )
 
@@ -61,27 +61,25 @@ class HomeViewModel(
         initialValue = emptyList()
     )
 
-    private val recentBookFlow: StateFlow<BookInfo?> = bookRepository.books()
-        .combine(_selectedTag) { allBooks, _ ->
-            allBooks.maxByOrNull { it.lastPlayedAt ?: it.importedAt }
-        }.stateIn(
+    private val recentBooksFlow: StateFlow<List<BookInfo>> = bookRepository.recentlyPlayedBooks(limit = 8)
+        .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
+            initialValue = emptyList()
         )
 
     val uiState: StateFlow<HomeUiState> = combine(
         booksFlow,
+        recentBooksFlow,
         tagsFlow,
         _selectedTag,
-        recentBookFlow,
         _isImporting
-    ) { books, tags, selectedTag, recentBook, isImporting ->
+    ) { books, recentBooks, tags, selectedTag, isImporting ->
         HomeUiState(
             books = books,
+            recentBooks = recentBooks,
             tags = tags,
             selectedTag = selectedTag,
-            recentBook = recentBook,
             isImporting = isImporting
         )
     }.stateIn(

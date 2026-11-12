@@ -14,8 +14,10 @@ import com.kmp.written.data.database.entities.BookWithDetails
 import com.kmp.written.data.database.entities.Tag
 import com.kmp.written.domain.models.AuthorInfoId
 import com.kmp.written.domain.models.BookInfoId
+import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.TagInfoId
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
 
 @Dao
 abstract class BookDao {
@@ -35,6 +37,15 @@ abstract class BookDao {
         ORDER BY title ASC
     """)
     abstract fun books(): Flow<List<BookWithDetails>>
+
+    @Transaction
+    @Query("""
+        SELECT * 
+        FROM books 
+        ORDER BY COALESCE(lastPlayedAt, importedAt) DESC
+        LIMIT :limit
+    """)
+    abstract fun recentlyPlayedBooks(limit: Int = 8): Flow<List<BookWithDetails>>
 
     @Transaction
     @Query("""
@@ -122,5 +133,13 @@ abstract class BookDao {
         WHERE id = :bookId
     """)
     abstract suspend fun toggleBookMadeFavorite(bookId: BookInfoId)
+
+    @Query("""
+        UPDATE books 
+        SET lastPlayedAt = :playedAt,
+            lastPlayedChapterId = :chapterId
+        WHERE id = :bookId
+    """)
+    abstract suspend fun updateBookLastPlayed(bookId: BookInfoId, chapterId: ChapterInfoId, playedAt: Instant)
 
 }
