@@ -52,13 +52,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.kmp.written.domain.models.VoiceInfo
-import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.ui.components.BookImage
 import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.PreviewUtil
-import com.kmp.written.ui.components.QueueBottomSheet
-import com.kmp.written.ui.components.VoiceSelectionBottomSheet
+import com.kmp.written.ui.components.QueuePaneContent
+import com.kmp.written.ui.components.VoiceSelectionPaneContent
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -83,6 +81,8 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 fun PlayerScreen(
     onBackClick: () -> Unit,
+    onOpenQueueClick: (() -> Unit)? = null,
+    onOpenVoiceClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = koinViewModel()
 ) {
@@ -101,17 +101,53 @@ fun PlayerScreen(
             onPrevious = viewModel::onPrevious,
         ),
         onSentenceClick = viewModel::seekToSentence,
-        onChapterSelect = { chapter -> viewModel.chapterPlayer.play(chapter) },
         onBookmarkToggle = {
             uiState.chapter?.let { chapter ->
                 viewModel.toggleBookmark(chapter.id)
             }
         },
         onSpeedClick = viewModel::toggleSpeed,
-        onVoiceSelect = viewModel::selectVoice,
-        onVoiceDownload = viewModel::downloadVoice,
-        onCancelVoiceDownload = viewModel::cancelVoiceDownload,
+        onOpenQueueClick = onOpenQueueClick,
+        onOpenVoiceClick = onOpenVoiceClick,
         onBackClick = onBackClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun PlayerQueueScreen(
+    onCloseClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PlayerViewModel = koinViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    QueuePaneContent(
+        queue = uiState.queue,
+        currentChapterUid = uiState.playingChapter?.uid?.value,
+        onChapterSelect = { chapter ->
+            viewModel.chapterPlayer.play(chapter)
+        },
+        onCloseClick = onCloseClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun VoiceSelectionScreen(
+    onCloseClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PlayerViewModel = koinViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    VoiceSelectionPaneContent(
+        voices = uiState.voices,
+        selectedVoice = uiState.selectedVoice,
+        onVoiceSelect = { voice ->
+            viewModel.selectVoice(voice)
+        },
+        onVoiceDownload = viewModel::downloadVoice,
+        onCancelDownload = viewModel::cancelVoiceDownload,
+        onCloseClick = onCloseClick,
         modifier = modifier
     )
 }
@@ -121,17 +157,13 @@ fun PlayerScreenContent(
     uiState: PlayerUiState,
     playerControlActions: PlayerControlActions,
     onSentenceClick: (Int) -> Unit = {},
-    onChapterSelect: (PlayerChapter) -> Unit = {},
     onBookmarkToggle: () -> Unit = {},
     onSpeedClick: () -> Unit = {},
-    onVoiceSelect: (VoiceInfo) -> Unit = {},
-    onVoiceDownload: (VoiceInfo) -> Unit = {},
-    onCancelVoiceDownload: (VoiceInfo) -> Unit = {},
+    onOpenQueueClick: (() -> Unit)? = null,
+    onOpenVoiceClick: (() -> Unit)? = null,
     onBackClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    var showVoiceSheet by remember { mutableStateOf(false) }
-    var showQueueSheet by remember { mutableStateOf(false) }
     var isTextViewMode by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
@@ -146,40 +178,14 @@ fun PlayerScreenContent(
     val chapter = uiState.playingChapter
     val chapterIsBookmarked = uiState.chapter?.isBookmarked
 
-    if (showVoiceSheet) {
-        VoiceSelectionBottomSheet(
-            voices = uiState.voices,
-            selectedVoice = uiState.selectedVoice,
-            onVoiceSelect = { voice ->
-                onVoiceSelect(voice)
-                showVoiceSheet = false
-            },
-            onVoiceDownload = onVoiceDownload,
-            onCancelDownload = onCancelVoiceDownload,
-            onDismiss = { showVoiceSheet = false }
-        )
-    }
-
-    if (showQueueSheet) {
-        QueueBottomSheet(
-            queue = uiState.queue,
-            currentChapterUid = chapter?.uid?.value,
-            onChapterSelect = { selectedChapter ->
-                onChapterSelect(selectedChapter)
-                showQueueSheet = false
-            },
-            onDismiss = { showQueueSheet = false }
-        )
-    }
-
     if (isTextViewMode) {
         ChapterTextView(
             playerState = uiState.playerState,
             playerControlActions = playerControlActions,
             onSentenceClick = onSentenceClick,
             onSpeedClick = onSpeedClick,
-            onVoiceClick = { showVoiceSheet = true },
-            onQueueClick = { showQueueSheet = true },
+            onVoiceClick = { onOpenVoiceClick?.invoke() },
+            onQueueClick = { onOpenQueueClick?.invoke() },
             onBackClick = { isTextViewMode = false },
             modifier = modifier.then(if (uiState.isPlaying) Modifier.keepScreenOn() else Modifier)
         )
@@ -215,7 +221,7 @@ fun PlayerScreenContent(
                 )
 
                 Row {
-                    IconButton(onClick = { showVoiceSheet = true }) {
+                    IconButton(onClick = { onOpenVoiceClick?.invoke() }) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_record_voice_order),
                             contentDescription = "Select Voice",
@@ -379,7 +385,7 @@ fun PlayerScreenContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        onClick = { showQueueSheet = true },
+                        onClick = { onOpenQueueClick?.invoke() },
                         shape = RoundedCornerShape(50),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
@@ -434,7 +440,7 @@ fun PlayerScreenContent(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // Progress Slider and Timers
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().focusGroup()) {
                     var sliderPosition by remember(uiState.progressFraction) { mutableStateOf<Float?>(null) }
                     val currentFraction = sliderPosition ?: uiState.progressFraction
 

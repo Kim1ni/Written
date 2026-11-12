@@ -1,0 +1,120 @@
+package com.kmp.written.ui.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.scene.SceneStrategy
+import androidx.navigation3.scene.SceneStrategyScope
+
+private const val IS_MAIN_PANE = "is_main_pane"
+private const val IS_SUPPORTING_PANE = "is_supporting_pane"
+
+fun mainPaneMetaData(): Map<String, Any> = mapOf(IS_MAIN_PANE to true)
+fun supportingPaneMetaData(): Map<String, Any> = mapOf(IS_SUPPORTING_PANE to true)
+
+class AdaptiveSupportingPaneOverlayStrategy<T : Any>(
+    private val isExpanded: Boolean,
+) : SceneStrategy<T> {
+
+    override fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>? {
+        val lastEntry = entries.lastOrNull() ?: return null
+        if (lastEntry.metadata[IS_SUPPORTING_PANE] != true) return null
+
+        val mainEntry = entries.lastOrNull { it.metadata[IS_MAIN_PANE] == true } ?: return null
+
+        return if (isExpanded) {
+            TwoPaneScene(
+                key = lastEntry.contentKey,
+                previousEntries = entries.dropLast(1),
+                mainEntry = mainEntry,
+                supportingEntry = lastEntry
+            )
+        } else {
+            BottomSheetOverlayScene(
+                key = lastEntry.contentKey,
+                previousEntries = entries.dropLast(1),
+                mainEntry = mainEntry,
+                supportingEntry = lastEntry,
+                onDismiss = onBack
+            )
+        }
+    }
+}
+
+private data class TwoPaneScene<T : Any>(
+    override val key: Any,
+    override val previousEntries: List<NavEntry<T>>,
+    private val mainEntry: NavEntry<T>,
+    private val supportingEntry: NavEntry<T>
+) : Scene<T> {
+    override val entries: List<NavEntry<T>>
+        get() = listOf(mainEntry, supportingEntry)
+
+    override val content: @Composable () -> Unit
+        get() = {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1.4f).fillMaxHeight()) {
+                    mainEntry.Content()
+                }
+                VerticalDivider(Modifier.fillMaxHeight(),1.dp, MaterialTheme.colorScheme.outline)
+                Surface(
+                    tonalElevation = 6.dp,
+                    modifier = Modifier
+                        .widthIn(300.dp, 412.dp)
+                        .weight(0.6f)
+                        .fillMaxHeight()
+                ) {
+                    supportingEntry.Content()
+                }
+            }
+        }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+private data class BottomSheetOverlayScene<T : Any>(
+    override val key: Any,
+    override val previousEntries: List<NavEntry<T>>,
+    private val mainEntry: NavEntry<T>,
+    private val supportingEntry: NavEntry<T>,
+    private val onDismiss: () -> Unit
+) : Scene<T> {
+    override val entries: List<NavEntry<T>>
+        get() = listOf(mainEntry, supportingEntry)
+
+    override val content: @Composable () -> Unit
+        get() = {
+            Box(modifier = Modifier.fillMaxSize()) {
+                mainEntry.Content()
+                ModalBottomSheet(
+                    onDismissRequest = onDismiss,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    supportingEntry.Content()
+                }
+            }
+        }
+}
+
+@Composable
+fun <T : NavKey> rememberAdaptiveSupportingPaneOverlayStrategy(): SceneStrategy<T> {
+    val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+    val isExpanded = windowSizeClass.isExpanded()
+    return remember(isExpanded) {
+        AdaptiveSupportingPaneOverlayStrategy(isExpanded)
+    }
+}

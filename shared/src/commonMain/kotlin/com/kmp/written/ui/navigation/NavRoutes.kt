@@ -28,3 +28,9 @@ data class BookDetails(val bookId: BookInfoId) : AppRoute
 
 @Serializable
 data class Player(val bookId: BookInfoId, val chapterId: ChapterInfoId?) : AppRoute
+
+@Serializable
+data class PlayerQueue(val bookId: BookInfoId) : AppRoute
+
+@Serializable
+data class VoiceSelection(val bookId: BookInfoId) : AppRoute

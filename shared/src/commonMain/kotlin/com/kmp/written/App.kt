@@ -7,17 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
@@ -29,20 +23,28 @@ import com.kmp.written.ui.features.book_details.BookDetailsScreen
 import com.kmp.written.ui.features.collections.CollectionsScreen
 import com.kmp.written.ui.features.favorites.FavoritesScreen
 import com.kmp.written.ui.features.home.HomeScreen
+import com.kmp.written.ui.features.player.PlayerQueueScreen
 import com.kmp.written.ui.features.player.PlayerScreen
 import com.kmp.written.ui.features.player.PlayerViewModel
+import com.kmp.written.ui.features.player.VoiceSelectionScreen
 import com.kmp.written.ui.features.search.SearchScreen
+import com.kmp.written.ui.navigation.AppRoute
 import com.kmp.written.ui.navigation.BookDetails
 import com.kmp.written.ui.navigation.Collections
 import com.kmp.written.ui.navigation.Favorites
 import com.kmp.written.ui.navigation.Home
 import com.kmp.written.ui.navigation.Player
+import com.kmp.written.ui.navigation.PlayerQueue
 import com.kmp.written.ui.navigation.Search
+import com.kmp.written.ui.navigation.VoiceSelection
+import com.kmp.written.ui.navigation.mainPaneMetaData
+import com.kmp.written.ui.navigation.rememberAdaptiveSupportingPaneOverlayStrategy
 import com.kmp.written.ui.navigation.rememberAppState
+import com.kmp.written.ui.navigation.supportingPaneMetaData
 import com.kmp.written.ui.theme.AppTheme
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.time.Duration.Companion.seconds
 
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 @Preview
 fun App() {
@@ -61,7 +63,11 @@ fun App() {
             is Favorites -> AppNavDestination.FAVORITES
             is BookDetails -> AppNavDestination.HOME
             is Player -> AppNavDestination.HOME
+            is PlayerQueue -> AppNavDestination.HOME
+            is VoiceSelection -> AppNavDestination.HOME
         }
+
+        val supportingPaneStrategy = rememberAdaptiveSupportingPaneOverlayStrategy<AppRoute>()
 
         val entryProvider = entryProvider {
             entry<Home> {
@@ -106,9 +112,23 @@ fun App() {
                 )
             }
 
-            entry<Player> {
+            entry<Player>(metadata = mainPaneMetaData()) { route ->
                 PlayerScreen(
+                    onOpenQueueClick = { appState.navigateTo(PlayerQueue(route.bookId)) },
+                    onOpenVoiceClick = { appState.navigateTo(VoiceSelection(route.bookId)) },
                     onBackClick = { appState.navigateBack() }
+                )
+            }
+
+            entry<PlayerQueue>(metadata = supportingPaneMetaData()) {
+                PlayerQueueScreen(
+                    onCloseClick = { appState.navigateBack() }
+                )
+            }
+
+            entry<VoiceSelection>(metadata = supportingPaneMetaData()) {
+                VoiceSelectionScreen(
+                    onCloseClick = { appState.navigateBack() }
                 )
             }
         }
@@ -134,6 +154,7 @@ fun App() {
                         NavDisplay(
                             backStack = backStack,
                             entryProvider = entryProvider,
+                            sceneStrategies = listOf(supportingPaneStrategy),
                             onBack = appState::navigateBack
                         )
                     }

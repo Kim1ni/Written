@@ -24,7 +24,7 @@ class AppState(
         get() = currentDestination is TopLevelRoute
 
     val canShowMiniPlayerBar: Boolean
-        get() = currentDestination !is Player
+        get() = currentDestination !is Player && currentDestination !is PlayerQueue && currentDestination !is VoiceSelection
 
     // Track if the user explicitly clicked to override the default behavior
     private var userExplicitlyToggled by mutableStateOf(false)

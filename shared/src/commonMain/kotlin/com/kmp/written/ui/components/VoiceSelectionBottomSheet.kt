@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,11 +51,40 @@ fun VoiceSelectionBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier
     ) {
+        VoiceSelectionPaneContent(
+            voices = voices,
+            selectedVoice = selectedVoice,
+            onVoiceSelect = { voice ->
+                onVoiceSelect(voice)
+                onDismiss()
+            },
+            onVoiceDownload = onVoiceDownload,
+            onCancelDownload = onCancelDownload,
+            onCloseClick = onDismiss,
+            modifier = Modifier.padding(bottom = 24.dp)
+        )
+    }
+}
+
+@Composable
+fun VoiceSelectionPaneContent(
+    voices: List<VoiceInfo>,
+    selectedVoice: VoiceInfo?,
+    onVoiceSelect: (VoiceInfo) -> Unit,
+    onVoiceDownload: (VoiceInfo) -> Unit,
+    onCancelDownload: (VoiceInfo) -> Unit,
+    onCloseClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.fillMaxSize()
+    ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -79,7 +109,7 @@ fun VoiceSelectionBottomSheet(
                     )
                 }
 
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = onCloseClick) {
                     Icon(
                         painter = painterResource(Res.drawable.ic_close),
                         contentDescription = "Close",
@@ -99,7 +129,8 @@ fun VoiceSelectionBottomSheet(
                 )
             } else {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     items(voices, key = { it.id.value }) { voice ->
                         val isSelected = selectedVoice?.id == voice.id

@@ -37,6 +37,7 @@ import written.shared.generated.resources.ic_favorite_outlined
 import written.shared.generated.resources.ic_home_filled
 import written.shared.generated.resources.ic_home_outlined
 import written.shared.generated.resources.ic_list
+import written.shared.generated.resources.ic_menu
 import written.shared.generated.resources.ic_menu_open
 import written.shared.generated.resources.ic_search
 
@@ -153,7 +154,7 @@ fun AppNavigationRail(
                 modifier = Modifier.padding(horizontal = 20.dp)
             ) {
                 Icon(
-                    painter = painterResource(Res.drawable.ic_menu_open),
+                    painter = painterResource(if (railIsExpanded) Res.drawable.ic_menu_open else Res.drawable.ic_menu),
                     contentDescription = if (railIsExpanded) "Collapse Rail" else "Expand Rail"
                 )
             }
