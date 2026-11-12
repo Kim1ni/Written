@@ -1,5 +1,6 @@
 package com.kmp.written.ui.features.search
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -168,7 +169,8 @@ fun LazyListScope.authors(
 
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.focusGroup()
             ) {
                 items(authorFilters) { authorFilter ->
                     SearchFilterItem(
@@ -203,7 +205,8 @@ fun LazyListScope.tagsAndGenres(
 
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.focusGroup()
             ) {
                 items(tagFilters) { tagFilter ->
                     SearchFilterItem(
@@ -224,7 +227,7 @@ fun LazyListScope.allBooks(
     item {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().focusGroup()
         ) {
             Text(
                 text = "All Books",

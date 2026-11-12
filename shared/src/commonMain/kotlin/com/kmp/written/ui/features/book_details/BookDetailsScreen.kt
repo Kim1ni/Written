@@ -2,6 +2,7 @@ package com.kmp.written.ui.features.book_details
 
 import androidx.compose.animation.animateBounds
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -205,6 +206,7 @@ fun BookDetailsScreenContent(
                         modifier = Modifier
                             .gridItem("chapters")
                             .animateBounds(this)
+                            .focusGroup()
                     )
                 }
             }
@@ -228,7 +230,7 @@ fun BookDetails(
         verticalArrangement = Arrangement.Center
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusGroup(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -284,7 +286,7 @@ fun BookDetails(
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusGroup()
             ) {
                 book.tags.forEach { tag ->
                     Box(
@@ -314,7 +316,8 @@ fun BookDetails(
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.focusGroup()
         ) {
             Button(
                 onClick = onPlayClick,
