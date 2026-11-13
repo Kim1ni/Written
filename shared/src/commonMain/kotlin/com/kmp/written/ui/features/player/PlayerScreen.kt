@@ -174,7 +174,6 @@ fun PlayerScreenContent(
         } catch (_: Exception) {}
     }
 
-    val book = uiState.book
     val chapter = uiState.playingChapter
     val chapterIsBookmarked = uiState.chapter?.isBookmarked
 
@@ -354,7 +353,7 @@ fun PlayerScreenContent(
                     Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
-                        text = book?.title ?: "",
+                        text = chapter?.bookName ?: "",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -362,7 +361,7 @@ fun PlayerScreenContent(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    val authorsText = book?.authors?.joinToString(", ") { it.name }
+                    val authorsText = chapter?.bookAuthors?.joinToString(", ")
                     if (!authorsText.isNullOrBlank()) {
                         Text(
                             text = "by $authorsText",
@@ -595,7 +594,6 @@ private fun PlayerScreenContentPreview() {
     AppTheme {
         PlayerScreenContent(
             uiState = PlayerUiState(
-                book = PreviewUtil.sampleBook1,
                 chapter = PreviewUtil.sampleChapters.firstOrNull()
             ),
             playerControlActions = PlayerControlActions(

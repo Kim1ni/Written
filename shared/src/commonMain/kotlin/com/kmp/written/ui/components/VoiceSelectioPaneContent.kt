@@ -15,11 +15,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,36 +33,6 @@ import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_close
 import written.shared.generated.resources.ic_done
 import written.shared.generated.resources.ic_record_voice_order
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun VoiceSelectionBottomSheet(
-    voices: List<VoiceInfo>,
-    selectedVoice: VoiceInfo?,
-    onVoiceSelect: (VoiceInfo) -> Unit,
-    onVoiceDownload: (VoiceInfo) -> Unit,
-    onCancelDownload: (VoiceInfo) -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        modifier = modifier
-    ) {
-        VoiceSelectionPaneContent(
-            voices = voices,
-            selectedVoice = selectedVoice,
-            onVoiceSelect = { voice ->
-                onVoiceSelect(voice)
-                onDismiss()
-            },
-            onVoiceDownload = onVoiceDownload,
-            onCancelDownload = onCancelDownload,
-            onCloseClick = onDismiss,
-            modifier = Modifier.padding(bottom = 24.dp)
-        )
-    }
-}
 
 @Composable
 fun VoiceSelectionPaneContent(

@@ -23,7 +23,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 data class PlayerUiState(
-    val book: BookInfo? = null,
     val chapter: ChapterInfo? = null,
     val playerState: ChapterPlayerState = ChapterPlayerState(),
     val voices: List<VoiceInfo> = emptyList()
@@ -51,7 +50,6 @@ class PlayerViewModel(
 
     val playerState: StateFlow<ChapterPlayerState> = chapterPlayer.playerState
 
-    private val activeBook = MutableStateFlow<BookInfo?>(null)
     private val activeChapter = MutableStateFlow<ChapterInfo?>(null)
 
     val voices: StateFlow<List<VoiceInfo>> = voiceRepository.observeVoices()
@@ -64,11 +62,9 @@ class PlayerViewModel(
     val uiState: StateFlow<PlayerUiState> = combine(
         playerState,
         voices,
-        activeBook,
         activeChapter
-    ) { pState, vList, b, c ->
+    ) { pState, vList, c ->
         PlayerUiState(
-            book = b,
             chapter = c,
             playerState = pState,
             voices = vList
