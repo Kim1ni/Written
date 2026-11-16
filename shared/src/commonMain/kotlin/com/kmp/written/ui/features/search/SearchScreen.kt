@@ -88,6 +88,8 @@ fun SearchScreenContent(
                 query = uiState.searchQuery,
                 onQueryChange = onQueryChange,
                 onSearch = { onQueryChange(it) },
+                selectedFilter = uiState.selectedFilter,
+                onFilterClear = { uiState.selectedFilter?.let { onFilterSelect(it) } },
                 onClearClick = { onQueryChange("") },
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
