@@ -10,8 +10,10 @@ import com.kmp.written.domain.models.ChapterInfoId
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.absolutePath
-import io.github.vinceglb.filekit.cacheDir
+import io.github.vinceglb.filekit.createDirectories
+import io.github.vinceglb.filekit.exists
 import io.github.vinceglb.filekit.extension
+import io.github.vinceglb.filekit.filesDir
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.resolve
@@ -216,7 +218,11 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
             logger.d { "[extractAndSaveCover] Cover rendered (${pngBytes.size} bytes) in ${renderTime.inWholeMilliseconds}ms" }
 
             val fileName = "cover_image_${bookId.value}.png"
-            val targetFile = FileKit.cacheDir.resolve(fileName)
+            val coversDir = FileKit.filesDir.resolve("covers")
+            if (!coversDir.exists()) {
+                coversDir.createDirectories()
+            }
+            val targetFile = coversDir.resolve(fileName)
             targetFile.write(pngBytes)
             val path = targetFile.absolutePath()
             logger.i { "[extractAndSaveCover] Cover saved to path: $path" }

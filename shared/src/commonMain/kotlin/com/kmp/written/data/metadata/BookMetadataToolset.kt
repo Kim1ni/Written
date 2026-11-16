@@ -11,8 +11,10 @@ import com.kmp.written.domain.repositories.TagRepository
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.absolutePath
-import io.github.vinceglb.filekit.cacheDir
+import io.github.vinceglb.filekit.createDirectories
+import io.github.vinceglb.filekit.exists
 import io.github.vinceglb.filekit.extension
+import io.github.vinceglb.filekit.filesDir
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.resolve
@@ -248,7 +250,11 @@ class BookMetadataToolset(
             val pngBytes = renderCoverPng(doc) ?: error("Cover image extraction failed for this document")
             val coverFileName = "cover_image_$id.png"
 
-            val targetFile = FileKit.cacheDir.resolve(coverFileName)
+            val coversDir = FileKit.filesDir.resolve("covers")
+            if (!coversDir.exists()) {
+                coversDir.createDirectories()
+            }
+            val targetFile = coversDir.resolve(coverFileName)
             targetFile.write(pngBytes)
             val coverPath = targetFile.absolutePath()
 
