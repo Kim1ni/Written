@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -47,13 +48,24 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 @Preview
-fun App() {
+fun App(
+    openPlayerOnStart: Boolean = false,
+    onPlayerOpened: () -> Unit = {}
+) {
     AppTheme {
         val appState = rememberAppState()
         val backStack = appState.backStack
 
         val playerViewModel: PlayerViewModel = koinViewModel()
         val playerUiState by playerViewModel.uiState.collectAsState()
+        val playingChapter = playerUiState.playerState.currentChapter
+
+        LaunchedEffect(openPlayerOnStart, playingChapter) {
+            if (openPlayerOnStart && playingChapter != null) {
+                appState.navigateTo(Player(playingChapter.bookId, playingChapter.uid))
+                onPlayerOpened()
+            }
+        }
 
         val isMainTab = appState.currentDestinationIsTopLevel
         val currentDestination = when (appState.currentDestination) {
