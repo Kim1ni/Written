@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kmp.written.domain.models.AuthorInfo
 import com.kmp.written.domain.models.BookInfo
+import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.domain.repositories.AuthorRepository
 import com.kmp.written.domain.repositories.BookRepository
+import com.kmp.written.domain.repositories.CollectionRepository
 import com.kmp.written.domain.repositories.TagRepository
 import com.kmp.written.ui.components.SearchFilter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,14 +24,16 @@ data class SearchUiState(
     val selectedFilter: SearchFilter? = null,
     val searchResults: List<BookInfo> = emptyList(),
     val authors: List<AuthorInfo> = emptyList(),
-    val tags: List<TagInfo> = emptyList()
+    val tags: List<TagInfo> = emptyList(),
+    val collections: List<CollectionInfo> = emptyList()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModel(
     private val bookRepository: BookRepository,
     authorRepository: AuthorRepository,
-    tagRepository: TagRepository
+    tagRepository: TagRepository,
+    collectionRepository: CollectionRepository
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -49,6 +53,13 @@ class SearchViewModel(
             initialValue = emptyList()
         )
 
+    private val collectionsFlow: StateFlow<List<CollectionInfo>> = collectionRepository.collections()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     private val searchResultsFlow: StateFlow<List<BookInfo>> = _searchQuery
         .flatMapLatest { query ->
             _selectedFilter.flatMapLatest { filter ->
@@ -61,19 +72,27 @@ class SearchViewModel(
             initialValue = emptyList()
         )
 
+    private val filterSourcesFlow = combine(
+        authorsFlow,
+        tagsFlow,
+        collectionsFlow
+    ) { authors, tags, collections ->
+        Triple(authors, tags, collections)
+    }
+
     val uiState: StateFlow<SearchUiState> = combine(
         _searchQuery,
         _selectedFilter,
         searchResultsFlow,
-        authorsFlow,
-        tagsFlow
-    ) { query, filter, results, authors, tags ->
+        filterSourcesFlow
+    ) { query, filter, results, (authors, tags, collections) ->
         SearchUiState(
             searchQuery = query,
             selectedFilter = filter,
             searchResults = results,
             authors = authors,
-            tags = tags
+            tags = tags,
+            collections = collections
         )
     }.stateIn(
         scope = viewModelScope,

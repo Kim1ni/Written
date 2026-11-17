@@ -10,7 +10,7 @@ import com.kmp.written.domain.models.toDomain
 @Immutable
 class CollectionWithBooks {
     @Embedded
-    lateinit var collection: CollectionEntity
+    lateinit var collection: Collection
 
     @Relation(
         entity = Book::class,

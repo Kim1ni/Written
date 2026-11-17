@@ -21,7 +21,7 @@ import com.kmp.written.data.database.entities.Chapter
 import com.kmp.written.data.database.entities.ChapterContent
 import com.kmp.written.data.database.entities.ChapterProgress
 import com.kmp.written.data.database.entities.CollectionBookCrossRef
-import com.kmp.written.data.database.entities.CollectionEntity
+import com.kmp.written.data.database.entities.Collection
 import com.kmp.written.data.database.entities.QueueItem
 import com.kmp.written.data.database.entities.Tag
 import com.kmp.written.data.database.entities.Voice
@@ -36,7 +36,7 @@ import kotlinx.coroutines.Dispatchers
         Chapter::class,
         ChapterContent::class,
         ChapterProgress::class,
-        CollectionEntity::class,
+        Collection::class,
         CollectionBookCrossRef::class,
         QueueItem::class,
         Tag::class,

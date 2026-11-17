@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.AuthorInfo
 import com.kmp.written.domain.models.BookInfo
+import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookListItemCard
 import com.kmp.written.ui.components.DevicePreviews
@@ -111,6 +112,14 @@ fun SearchScreenContent(
                         .widthIn(288.dp, 850.dp)
                         .fillMaxWidth()
                 ) {
+                    if (uiState.collections.isNotEmpty()) {
+                        collections(
+                            collections = uiState.collections,
+                            selectedFilter = uiState.selectedFilter,
+                            onFilterSelect = onFilterSelect
+                        )
+                    }
+
                     if (uiState.authors.isNotEmpty()) {
                         authors(
                             authors = uiState.authors,
@@ -157,6 +166,42 @@ fun SearchScreenContent(
                             onClick = { onBookClick(book) }
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+fun LazyListScope.collections(
+    collections: List<CollectionInfo>,
+    selectedFilter: SearchFilter?,
+    onFilterSelect: (SearchFilter) -> Unit
+) {
+    item {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Playlists & Collections",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+
+            val collectionFilters = collections.map { SearchFilter.ByCollectionInfo(it) }
+
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.focusGroup()
+            ) {
+                items(collectionFilters) { collectionFilter ->
+                    SearchFilterItem(
+                        filter = collectionFilter,
+                        onClick = { onFilterSelect(collectionFilter) },
+                        isSelected = selectedFilter == collectionFilter
+                    )
                 }
             }
         }

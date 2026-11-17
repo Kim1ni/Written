@@ -15,6 +15,7 @@ import com.kmp.written.data.database.entities.Tag
 import com.kmp.written.domain.models.AuthorInfoId
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfoId
+import com.kmp.written.domain.models.CollectionInfoId
 import com.kmp.written.domain.models.TagInfoId
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
@@ -73,6 +74,15 @@ abstract class BookDao {
         ORDER BY b.title ASC
     """)
     abstract fun searchBooksByTag(tagId: TagInfoId, query: String): Flow<List<BookWithDetails>>
+
+    @Transaction
+    @Query("""
+        SELECT b.* FROM books b
+        INNER JOIN collection_books cb ON b.id = cb.bookId
+        WHERE cb.collectionId = :collectionId AND b.title LIKE '%' || :query || '%'
+        ORDER BY b.title ASC
+    """)
+    abstract fun searchBooksByCollection(collectionId: CollectionInfoId, query: String): Flow<List<BookWithDetails>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun addBook(book: Book)

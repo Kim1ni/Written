@@ -33,6 +33,7 @@ class BookRepositoryImpl(
         val flow = when (filter) {
             is SearchFilter.ByAuthorInfo -> bookDao.searchBooksByAuthor(filter.author.id, query)
             is SearchFilter.ByTagInfo -> bookDao.searchBooksByTag(filter.tag.id, query)
+            is SearchFilter.ByCollectionInfo -> bookDao.searchBooksByCollection(filter.collection.id, query)
             null -> bookDao.searchBooks(query)
         }
         return flow.map { list -> list.map { it.toDomain() } }

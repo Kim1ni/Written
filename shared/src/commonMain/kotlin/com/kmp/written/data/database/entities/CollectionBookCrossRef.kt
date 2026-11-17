@@ -12,7 +12,7 @@ import kotlin.time.Instant
     primaryKeys = ["collectionId", "bookId"],
     foreignKeys = [
         ForeignKey(
-            entity = CollectionEntity::class,
+            entity = Collection::class,
             parentColumns = ["id"],
             childColumns = ["collectionId"],
             onDelete = ForeignKey.CASCADE

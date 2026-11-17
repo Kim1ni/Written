@@ -7,7 +7,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import com.kmp.written.data.database.entities.CollectionBookCrossRef
-import com.kmp.written.data.database.entities.CollectionEntity
+import com.kmp.written.data.database.entities.Collection
 import com.kmp.written.data.database.entities.CollectionWithBooks
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.CollectionInfoId
@@ -34,7 +34,7 @@ abstract class CollectionDao {
     abstract fun collection(id: CollectionInfoId): Flow<CollectionWithBooks?>
 
     @Upsert
-    abstract suspend fun upsertCollection(collection: CollectionEntity)
+    abstract suspend fun upsertCollection(collection: Collection)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun addBookToCollection(crossRef: CollectionBookCrossRef)

@@ -6,7 +6,7 @@ import com.kmp.written.domain.models.CollectionInfoId
 import kotlin.time.Instant
 
 @Entity(tableName = "collections")
-data class CollectionEntity(
+data class Collection(
     @PrimaryKey val id: CollectionInfoId,
     val name: String,
     val description: String = "",
