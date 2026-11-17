@@ -9,6 +9,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.kmp.written.data.database.daos.AuthorDao
 import com.kmp.written.data.database.daos.BookDao
 import com.kmp.written.data.database.daos.ChapterDao
+import com.kmp.written.data.database.daos.CollectionDao
 import com.kmp.written.data.database.daos.QueueDao
 import com.kmp.written.data.database.daos.TagDao
 import com.kmp.written.data.database.daos.VoiceDao
@@ -19,6 +20,8 @@ import com.kmp.written.data.database.entities.BookTagCrossRef
 import com.kmp.written.data.database.entities.Chapter
 import com.kmp.written.data.database.entities.ChapterContent
 import com.kmp.written.data.database.entities.ChapterProgress
+import com.kmp.written.data.database.entities.CollectionBookCrossRef
+import com.kmp.written.data.database.entities.CollectionEntity
 import com.kmp.written.data.database.entities.QueueItem
 import com.kmp.written.data.database.entities.Tag
 import com.kmp.written.data.database.entities.Voice
@@ -33,11 +36,13 @@ import kotlinx.coroutines.Dispatchers
         Chapter::class,
         ChapterContent::class,
         ChapterProgress::class,
+        CollectionEntity::class,
+        CollectionBookCrossRef::class,
         QueueItem::class,
         Tag::class,
         Voice::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @ColumnTypeConverters(RoomTypeConverters::class)
@@ -46,6 +51,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun authorDao(): AuthorDao
     abstract fun bookDao(): BookDao
     abstract fun chapterDao(): ChapterDao
+    abstract fun collectionDao(): CollectionDao
     abstract fun queueDao(): QueueDao
     abstract fun tagDao(): TagDao
     abstract fun voiceDao(): VoiceDao

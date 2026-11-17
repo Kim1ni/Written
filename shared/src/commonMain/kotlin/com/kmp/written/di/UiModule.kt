@@ -1,6 +1,7 @@
 package com.kmp.written.di
 
 import com.kmp.written.ui.features.book_details.BookDetailsViewModel
+import com.kmp.written.ui.features.collections.CollectionsViewModel
 import com.kmp.written.ui.features.home.HomeViewModel
 import com.kmp.written.ui.features.player.PlayerViewModel
 import com.kmp.written.ui.features.search.SearchViewModel
@@ -12,4 +13,5 @@ val uiModule = module {
     viewModelOf(::SearchViewModel)
     viewModelOf(::BookDetailsViewModel)
     viewModelOf(::PlayerViewModel)
+    viewModelOf(::CollectionsViewModel)
 }

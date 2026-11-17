@@ -2,6 +2,7 @@ package com.kmp.written.ui.features.book_details
 
 import androidx.compose.animation.animateBounds
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,33 +17,42 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LookaheadScope
@@ -54,6 +64,7 @@ import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
+import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.ui.components.BookImage
 import com.kmp.written.ui.components.ChapterListItem
 import com.kmp.written.ui.components.DevicePreviews
@@ -62,6 +73,7 @@ import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 import written.shared.generated.resources.Res
+import written.shared.generated.resources.ic_add
 import written.shared.generated.resources.ic_arrow_back
 import written.shared.generated.resources.ic_favorite_filled
 import written.shared.generated.resources.ic_favorite_outlined
@@ -101,8 +113,19 @@ fun BookDetailsScreen(
         },
         onFavoriteToggle = viewModel::toggleFavorite,
         onBookmarkToggle = viewModel::toggleBookmark,
+        onAddToCollectionClick = viewModel::onOpenAddToCollectionDialog,
         modifier = modifier
     )
+
+    if (uiState.showAddToCollectionDialog && uiState.book != null) {
+        AddToCollectionDialog(
+            book = uiState.book!!,
+            userCollections = uiState.userCollections,
+            onToggleCollection = viewModel::toggleBookInCollection,
+            onCreateNewCollection = viewModel::createNewCollectionAndAddBook,
+            onDismiss = viewModel::onDismissAddToCollectionDialog
+        )
+    }
 }
 
 @OptIn(ExperimentalGridApi::class)
@@ -114,6 +137,7 @@ fun BookDetailsScreenContent(
     onChapterClick: (ChapterInfo) -> Unit,
     onFavoriteToggle: () -> Unit,
     onBookmarkToggle: (ChapterInfoId) -> Unit,
+    onAddToCollectionClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -144,7 +168,6 @@ fun BookDetailsScreenContent(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter
         ) {
-            // LAYER 1: Ambient Blurred Cover Background
             if (book.coverFilePath.isNotBlank()) {
                 BookImage(
                     coverPath = book.coverFilePath,
@@ -156,7 +179,6 @@ fun BookDetailsScreenContent(
                 )
             }
 
-            // Dark/Surface Scrim Overlay for crisp text readability
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -169,7 +191,6 @@ fun BookDetailsScreenContent(
                     )
             )
 
-            // LAYER 2: Main Grid Layout
             Grid(
                 config = {
                     val isCompact = constraints.maxWidth < 900.dp.roundToPx()
@@ -197,6 +218,7 @@ fun BookDetailsScreenContent(
                         book = book,
                         onPlayClick = onPlayClick,
                         onFavoriteToggle = onFavoriteToggle,
+                        onAddToCollectionClick = onAddToCollectionClick,
                         modifier = Modifier
                             .gridItem("details")
                             .animateBounds(this)
@@ -223,6 +245,7 @@ fun BookDetails(
     book: BookInfo,
     onPlayClick: () -> Unit,
     onFavoriteToggle: () -> Unit,
+    onAddToCollectionClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -253,7 +276,7 @@ fun BookDetails(
                 )
             }
 
-            IconButton(onClick = {}) {
+            IconButton(onClick = onAddToCollectionClick) {
                 Icon(
                     painter = painterResource(Res.drawable.ic_more_vert),
                     contentDescription = "More options",
@@ -371,6 +394,20 @@ fun BookDetails(
                     tint = if (book.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
+            IconButton(
+                onClick = onAddToCollectionClick,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .size(48.dp)
+            ) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_add),
+                    contentDescription = "Add to Playlist/Collection",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -420,6 +457,127 @@ fun BookChapters(
     }
 }
 
+@Composable
+private fun AddToCollectionDialog(
+    book: BookInfo,
+    userCollections: List<CollectionInfo>,
+    onToggleCollection: (CollectionInfo) -> Unit,
+    onCreateNewCollection: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var showCreateField by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Add to Playlist / Collection",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Select collections for '${book.title}':",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (userCollections.isNotEmpty()) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp)
+                    ) {
+                        items(userCollections, key = { it.id.value }) { collection ->
+                            val containsBook = collection.books.any { it.id == book.id }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleCollection(collection) }
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                Checkbox(
+                                    checked = containsBook,
+                                    onCheckedChange = { onToggleCollection(collection) }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = collection.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (collection.description.isNotBlank()) {
+                                        Text(
+                                            text = collection.description,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "No custom collections created yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (showCreateField) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        label = { Text("New Playlist Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            if (newName.isNotBlank()) {
+                                onCreateNewCollection(newName)
+                                newName = ""
+                                showCreateField = false
+                            }
+                        },
+                        enabled = newName.isNotBlank(),
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Create & Add")
+                    }
+                } else {
+                    TextButton(
+                        onClick = { showCreateField = true },
+                        modifier = Modifier.align(Alignment.Start)
+                    ) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_add),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Create New Playlist")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
+}
+
 @DevicePreviews
 @Composable
 private fun BookDetailsScreenContentPreview() {
@@ -433,7 +591,8 @@ private fun BookDetailsScreenContentPreview() {
             onPlayClick = {},
             onChapterClick = {},
             onFavoriteToggle = {},
-            onBookmarkToggle = {}
+            onBookmarkToggle = {},
+            onAddToCollectionClick = {}
         )
     }
 }

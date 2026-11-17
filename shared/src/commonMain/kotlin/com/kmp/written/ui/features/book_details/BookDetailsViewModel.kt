@@ -6,10 +6,13 @@ import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
+import com.kmp.written.domain.models.CollectionInfo
+import com.kmp.written.domain.models.CollectionInfoId
 import com.kmp.written.domain.player.ChapterPlayer
 import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.domain.repositories.BookRepository
 import com.kmp.written.domain.repositories.ChapterRepository
+import com.kmp.written.domain.repositories.CollectionRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,17 +25,21 @@ import kotlinx.coroutines.launch
 
 data class BookDetailsUiState(
     val book: BookInfo? = null,
-    val chapters: List<ChapterInfo> = emptyList()
+    val chapters: List<ChapterInfo> = emptyList(),
+    val userCollections: List<CollectionInfo> = emptyList(),
+    val showAddToCollectionDialog: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookDetailsViewModel(
     private val bookRepository: BookRepository,
     private val chapterRepository: ChapterRepository,
+    private val collectionRepository: CollectionRepository,
     private val chapterPlayer: ChapterPlayer
 ) : ViewModel() {
 
     private val _selectedBookId = MutableStateFlow<BookInfoId?>(null)
+    private val _showAddToCollectionDialog = MutableStateFlow(false)
 
     private val bookFlow: StateFlow<BookInfo?> = _selectedBookId
         .flatMapLatest { id ->
@@ -54,13 +61,24 @@ class BookDetailsViewModel(
             initialValue = emptyList()
         )
 
+    private val collectionsFlow: StateFlow<List<CollectionInfo>> = collectionRepository.collections()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     val uiState: StateFlow<BookDetailsUiState> = combine(
         bookFlow,
-        chaptersFlow
-    ) { book, chapters ->
+        chaptersFlow,
+        collectionsFlow,
+        _showAddToCollectionDialog
+    ) { book, chapters, collections, showDialog ->
         BookDetailsUiState(
             book = book,
-            chapters = chapters
+            chapters = chapters,
+            userCollections = collections,
+            showAddToCollectionDialog = showDialog
         )
     }.stateIn(
         scope = viewModelScope,
@@ -70,6 +88,37 @@ class BookDetailsViewModel(
 
     fun loadBook(bookId: BookInfoId) {
         _selectedBookId.value = bookId
+    }
+
+    fun onOpenAddToCollectionDialog() {
+        _showAddToCollectionDialog.value = true
+    }
+
+    fun onDismissAddToCollectionDialog() {
+        _showAddToCollectionDialog.value = false
+    }
+
+    fun toggleBookInCollection(collection: CollectionInfo) {
+        val book = uiState.value.book ?: return
+        viewModelScope.launch {
+            val containsBook = collection.books.any { it.id == book.id }
+            if (containsBook) {
+                collectionRepository.removeBookFromCollection(collection.id, book.id)
+            } else {
+                collectionRepository.addBookToCollection(collection.id, book.id)
+            }
+        }
+    }
+
+    fun createNewCollectionAndAddBook(name: String) {
+        val book = uiState.value.book ?: return
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            collectionRepository.createCollection(
+                name = name.trim(),
+                initialBookIds = listOf(book.id)
+            )
+        }
     }
 
     fun listen(): ChapterInfo? {

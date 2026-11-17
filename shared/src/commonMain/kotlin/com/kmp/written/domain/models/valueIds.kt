@@ -44,3 +44,11 @@ value class VoiceInfoId(val value: String) {
         fun generate() = VoiceInfoId(newId())
     }
 }
+
+@Serializable
+@JvmInline
+value class CollectionInfoId(val value: String) {
+    companion object {
+        fun generate() = CollectionInfoId(newId())
+    }
+}
