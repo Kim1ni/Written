@@ -1,16 +1,13 @@
 package com.kmp.written.ui.features.book_details
 
-import androidx.compose.animation.animateBounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Fr
-import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,18 +42,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -128,7 +125,6 @@ fun BookDetailsScreen(
     }
 }
 
-@OptIn(ExperimentalGridApi::class)
 @Composable
 fun BookDetailsScreenContent(
     uiState: BookDetailsUiState,
@@ -162,8 +158,6 @@ fun BookDetailsScreenContent(
             return@Surface
         }
 
-        val scrollState = rememberScrollState()
-
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter
@@ -173,9 +167,7 @@ fun BookDetailsScreenContent(
                     coverPath = book.coverFilePath,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(36.dp)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
@@ -184,55 +176,75 @@ fun BookDetailsScreenContent(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to MaterialTheme.colorScheme.surface.copy(alpha = 0.1f),
-                            0.5f to MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+                            0.0f to MaterialTheme.colorScheme.surface.copy(alpha = 0.15f),
+                            0.5f to MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
                             1.0f to MaterialTheme.colorScheme.surface
                         )
                     )
             )
 
-            Grid(
-                config = {
-                    val isCompact = constraints.maxWidth < 900.dp.roundToPx()
-                    if (isCompact) {
-                        column(Fr(1f))
-                        area("details", row = 1, column = 1)
-                        area("chapters", row = 2, column = 1)
-                        gap(32.dp)
-                    } else {
-                        column(if (constraints.maxWidth > 1000) constraints.maxWidth.toDp() / 3 else 320.dp)
-                        column(Fr(1f))
-                        area("details", row = 1, column = 1)
-                        area("chapters", row = 1, column = 2)
-                        gap(32.dp)
-                    }
-                },
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(scrollState)
                     .padding(16.dp)
             ) {
-                LookaheadScope {
-                    BookDetails(
-                        onBackClick = onBackClick,
-                        book = book,
-                        onPlayClick = onPlayClick,
-                        onFavoriteToggle = onFavoriteToggle,
-                        onAddToCollectionClick = onAddToCollectionClick,
-                        modifier = Modifier
-                            .gridItem("details")
-                            .animateBounds(this)
-                    )
+                val isCompact = maxWidth < 900.dp
+                if (isCompact) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        contentPadding = PaddingValues(bottom = 32.dp)
+                    ) {
+                        item(key = "book_details", contentType = "book_details") {
+                            BookDetails(
+                                onBackClick = onBackClick,
+                                book = book,
+                                onPlayClick = onPlayClick,
+                                onFavoriteToggle = onFavoriteToggle,
+                                onAddToCollectionClick = onAddToCollectionClick
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
 
-                    BookChapters(
-                        chapters = chapters,
-                        onChapterClick = onChapterClick,
-                        onBookmarkToggle = onBookmarkToggle,
-                        modifier = Modifier
-                            .gridItem("chapters")
-                            .animateBounds(this)
-                            .focusGroup()
-                    )
+                        bookChapters(
+                            chapters = chapters,
+                            onChapterClick = onChapterClick,
+                            onBookmarkToggle = onBookmarkToggle
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(32.dp)
+                    ) {
+                        val detailsWidth = if (this@BoxWithConstraints.maxWidth > 1000.dp) this@BoxWithConstraints.maxWidth / 3 else 320.dp
+                        Column(
+                            modifier = Modifier
+                                .width(detailsWidth)
+                                .verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            BookDetails(
+                                onBackClick = onBackClick,
+                                book = book,
+                                onPlayClick = onPlayClick,
+                                onFavoriteToggle = onFavoriteToggle,
+                                onAddToCollectionClick = onAddToCollectionClick
+                            )
+                        }
+
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            contentPadding = PaddingValues(bottom = 32.dp)
+                        ) {
+                            bookChapters(
+                                chapters = chapters,
+                                onChapterClick = onChapterClick,
+                                onBookmarkToggle = onBookmarkToggle
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -304,7 +316,7 @@ fun BookDetails(
             textAlign = TextAlign.Center
         )
 
-        val authorNames = book.authors.joinToString(", ") { it.name }
+        val authorNames = remember(book.authors) { book.authors.joinToString(", ") { it.name } }
         if (authorNames.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -323,17 +335,19 @@ fun BookDetails(
                 modifier = Modifier.fillMaxWidth().focusGroup()
             ) {
                 book.tags.forEach { tag ->
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "#${tag.name}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    key(tag.id) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "#${tag.name}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }
@@ -412,17 +426,12 @@ fun BookDetails(
     }
 }
 
-@Composable
-fun BookChapters(
+fun LazyListScope.bookChapters(
     chapters: List<ChapterInfo>,
     onChapterClick: (ChapterInfo) -> Unit,
-    onBookmarkToggle: (ChapterInfoId) -> Unit,
-    modifier: Modifier = Modifier
+    onBookmarkToggle: (ChapterInfoId) -> Unit
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    item(key = "chapters_header", contentType = "chapters_header") {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -439,23 +448,38 @@ fun BookChapters(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             )
         }
+    }
 
-        chapters.forEach { chapter ->
-            ChapterListItem(
-                chapter = chapter,
-                onClick = { onChapterClick(chapter) },
-                onBookmarkToggle = { onBookmarkToggle(chapter.id) },
+    items(
+        items = chapters,
+        key = { it.id.value },
+        contentType = { "chapter_item" }
+    ) { chapter ->
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.widthIn(288.dp, 850.dp)
-            )
-            HorizontalDivider(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .widthIn(288.dp, 850.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-            )
+            ) {
+                ChapterListItem(
+                    chapter = chapter,
+                    onClick = { onChapterClick(chapter) },
+                    onBookmarkToggle = { onBookmarkToggle(chapter.id) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                HorizontalDivider(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                )
+            }
         }
     }
 }
+
 
 @Composable
 private fun AddToCollectionDialog(
