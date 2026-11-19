@@ -36,9 +36,6 @@ import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookListItemCard
 import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.PreviewUtil
-import com.kmp.written.ui.components.SearchFilter
-import com.kmp.written.ui.components.SearchFilterItem
-import com.kmp.written.ui.components.SearchInput
 import com.kmp.written.ui.theme.AppTheme
 import org.koin.compose.viewmodel.koinViewModel
 

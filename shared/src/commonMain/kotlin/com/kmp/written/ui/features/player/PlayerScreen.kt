@@ -55,8 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.kmp.written.ui.components.BookImage
 import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.PreviewUtil
-import com.kmp.written.ui.components.QueuePaneContent
-import com.kmp.written.ui.components.VoiceSelectionPaneContent
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel

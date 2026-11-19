@@ -8,7 +8,7 @@ import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.toDomain
 import com.kmp.written.domain.models.toEntity
 import com.kmp.written.domain.repositories.BookRepository
-import com.kmp.written.ui.components.SearchFilter
+import com.kmp.written.ui.features.search.SearchFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock

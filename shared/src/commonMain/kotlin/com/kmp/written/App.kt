@@ -19,7 +19,6 @@ import androidx.navigation3.ui.NavDisplay
 import com.kmp.written.ui.components.AppBottomNavigationBar
 import com.kmp.written.ui.components.AppNavDestination
 import com.kmp.written.ui.components.AppNavigationRail
-import com.kmp.written.ui.components.BottomPlayerBar
 import com.kmp.written.ui.features.book_details.BookDetailsScreen
 import com.kmp.written.ui.features.collections.CollectionsScreen
 import com.kmp.written.ui.features.favorites.FavoritesScreen

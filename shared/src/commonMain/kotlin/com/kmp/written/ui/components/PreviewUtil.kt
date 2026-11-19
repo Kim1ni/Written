@@ -9,6 +9,7 @@ import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.domain.models.TagInfoId
+import com.kmp.written.ui.features.search.SearchFilter
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 

@@ -63,7 +63,6 @@ import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.ui.components.BookImage
-import com.kmp.written.ui.components.ChapterListItem
 import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme

@@ -3,7 +3,7 @@ package com.kmp.written.domain.repositories
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfoId
-import com.kmp.written.ui.components.SearchFilter
+import com.kmp.written.ui.features.search.SearchFilter
 import kotlinx.coroutines.flow.Flow
 
 interface BookRepository {

@@ -1,4 +1,4 @@
-package com.kmp.written.ui.components
+package com.kmp.written.ui.features.book_details
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
+import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
@@ -144,8 +146,8 @@ fun ChapterListItem(
 @Composable
 private fun ChapterListItemPreview() {
     val sampleChapter = ChapterInfo(
-        id = com.kmp.written.domain.models.ChapterInfoId("ch-1"),
-        bookInfoId = com.kmp.written.domain.models.BookInfoId("bk-1"),
+        id = ChapterInfoId("ch-1"),
+        bookInfoId = BookInfoId("bk-1"),
         sourceStartPage = 1,
         sourceEndPage = 25,
         depth = 0,

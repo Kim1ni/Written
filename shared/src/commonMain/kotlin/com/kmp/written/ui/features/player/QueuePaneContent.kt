@@ -1,4 +1,4 @@
-package com.kmp.written.ui.components
+package com.kmp.written.ui.features.player
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

@@ -1,4 +1,4 @@
-package com.kmp.written.ui.components
+package com.kmp.written.ui.features.search
 
 import com.kmp.written.domain.models.AuthorInfo
 import com.kmp.written.domain.models.CollectionInfo

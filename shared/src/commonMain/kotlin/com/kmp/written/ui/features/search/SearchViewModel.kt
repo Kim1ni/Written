@@ -10,7 +10,6 @@ import com.kmp.written.domain.repositories.AuthorRepository
 import com.kmp.written.domain.repositories.BookRepository
 import com.kmp.written.domain.repositories.CollectionRepository
 import com.kmp.written.domain.repositories.TagRepository
-import com.kmp.written.ui.components.SearchFilter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
