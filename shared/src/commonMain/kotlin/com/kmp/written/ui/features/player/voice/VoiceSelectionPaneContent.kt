@@ -1,4 +1,4 @@
-package com.kmp.written.ui.features.player
+package com.kmp.written.ui.features.player.voice
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +32,6 @@ import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_close
 import written.shared.generated.resources.ic_done
-import written.shared.generated.resources.ic_record_voice_order
 
 @Composable
 fun VoiceSelectionPaneContent(
@@ -44,72 +43,51 @@ fun VoiceSelectionPaneContent(
     onCloseClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.fillMaxSize()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_record_voice_order),
-                        contentDescription = "Voices",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Text(
-                        text = "Select Voice",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+            Text(
+                text = "Select Voice",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
 
-                IconButton(onClick = onCloseClick) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_close),
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (voices.isEmpty()) {
-                Text(
-                    text = "No voices available",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 16.dp)
+            IconButton(onClick = onCloseClick) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_close),
+                    contentDescription = "Close",
                 )
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(voices, key = { it.id.value }) { voice ->
-                        val isSelected = selectedVoice?.id == voice.id
-                        VoiceItemRow(
-                            voice = voice,
-                            isSelected = isSelected,
-                            onVoiceSelect = { onVoiceSelect(voice) },
-                            onVoiceDownload = { onVoiceDownload(voice) },
-                            onCancelDownload = { onCancelDownload(voice) }
-                        )
-                    }
+            }
+        }
+
+        if (voices.isEmpty()) {
+            Text(
+                text = "No voices available",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(vertical = 16.dp)
+            )
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(voices, key = { it.id.value }) { voice ->
+                    val isSelected = selectedVoice?.id == voice.id
+                    VoiceItemRow(
+                        voice = voice,
+                        isSelected = isSelected,
+                        onVoiceSelect = { onVoiceSelect(voice) },
+                        onVoiceDownload = { onVoiceDownload(voice) },
+                        onCancelDownload = { onCancelDownload(voice) }
+                    )
                 }
             }
         }

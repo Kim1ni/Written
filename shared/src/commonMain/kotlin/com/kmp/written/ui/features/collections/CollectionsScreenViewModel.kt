@@ -9,22 +9,21 @@ import com.kmp.written.domain.models.CollectionInfoId
 import com.kmp.written.domain.repositories.BookRepository
 import com.kmp.written.domain.repositories.CollectionRepository
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CollectionsUiState(
     val customCollections: List<CollectionInfo> = emptyList(),
     val allBooks: List<BookInfo> = emptyList(),
-    val favoriteBooks: List<BookInfo> = emptyList(),
-    val recentlyAddedBooks: List<BookInfo> = emptyList(),
     val showCreateDialog: Boolean = false,
     val newCollectionName: String = "",
     val newCollectionDescription: String = "",
     val selectedBookIdsForNew: Set<BookInfoId> = emptySet(),
-    val targetCollectionForAddBooks: CollectionInfo? = null
+    val targetCollectionForAddBooks: CollectionInfo? = null,
+    val isLoading: Boolean = true
 )
 
 class CollectionsViewModel(
@@ -32,102 +31,90 @@ class CollectionsViewModel(
     bookRepository: BookRepository
 ) : ViewModel() {
 
-    private val _showCreateDialog = MutableStateFlow(false)
-    private val _newCollectionName = MutableStateFlow("")
-    private val _newCollectionDescription = MutableStateFlow("")
-    private val _selectedBookIdsForNew = MutableStateFlow<Set<BookInfoId>>(emptySet())
-    private val _targetCollectionForAddBooks = MutableStateFlow<CollectionInfo?>(null)
+    private val _uiState = MutableStateFlow(CollectionsUiState(isLoading = true))
+    val uiState: StateFlow<CollectionsUiState> = _uiState.asStateFlow()
 
-    private val dialogStateFlow = combine(
-        _showCreateDialog,
-        _newCollectionName,
-        _newCollectionDescription,
-        _selectedBookIdsForNew,
-        _targetCollectionForAddBooks
-    ) { showDialog, name, desc, selectedBooks, targetCollection ->
-        Triple(showDialog, Triple(name, desc, selectedBooks), targetCollection)
+    init {
+        viewModelScope.launch {
+            combine(
+                collectionRepository.collections(),
+                bookRepository.books()
+            ) { collections, books ->
+                collections to books
+            }.collect { (collections, books) ->
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        customCollections = collections,
+                        allBooks = books,
+                        isLoading = false
+                    )
+                }
+            }
+        }
     }
 
-    val uiState: StateFlow<CollectionsUiState> = combine(
-        collectionRepository.collections(),
-        bookRepository.books(),
-        dialogStateFlow
-    ) { collections, books, (showDialog, triple, targetCollection) ->
-        val (name, desc, selectedBooks) = triple
-        CollectionsUiState(
-            customCollections = collections,
-            allBooks = books,
-            favoriteBooks = books.filter { it.isFavorite },
-            recentlyAddedBooks = books.sortedByDescending { it.importedAt },
-            showCreateDialog = showDialog,
-            newCollectionName = name,
-            newCollectionDescription = desc,
-            selectedBookIdsForNew = selectedBooks,
-            targetCollectionForAddBooks = targetCollection
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = CollectionsUiState()
-    )
-
     fun onOpenCreateDialog() {
-        _newCollectionName.value = ""
-        _newCollectionDescription.value = ""
-        _selectedBookIdsForNew.value = emptySet()
-        _showCreateDialog.value = true
+        _uiState.update {
+            it.copy(
+                showCreateDialog = true,
+                newCollectionName = "",
+                newCollectionDescription = "",
+                selectedBookIdsForNew = emptySet()
+            )
+        }
     }
 
     fun onDismissCreateDialog() {
-        _showCreateDialog.value = false
-        _newCollectionName.value = ""
-        _newCollectionDescription.value = ""
-        _selectedBookIdsForNew.value = emptySet()
+        _uiState.update {
+            it.copy(
+                showCreateDialog = false,
+                newCollectionName = "",
+                newCollectionDescription = "",
+                selectedBookIdsForNew = emptySet()
+            )
+        }
     }
 
     fun onNameChange(name: String) {
-        _newCollectionName.value = name
+        _uiState.update { it.copy(newCollectionName = name) }
     }
 
     fun onDescriptionChange(desc: String) {
-        _newCollectionDescription.value = desc
+        _uiState.update { it.copy(newCollectionDescription = desc) }
     }
 
     fun toggleBookSelection(bookId: BookInfoId) {
-        val current = _selectedBookIdsForNew.value
-        _selectedBookIdsForNew.value = if (bookId in current) current - bookId else current + bookId
+        _uiState.update { current ->
+            val updated = if (bookId in current.selectedBookIdsForNew) {
+                current.selectedBookIdsForNew - bookId
+            } else {
+                current.selectedBookIdsForNew + bookId
+            }
+            current.copy(selectedBookIdsForNew = updated)
+        }
     }
 
     fun createCollection() {
-        val name = _newCollectionName.value.trim()
+        val state = _uiState.value
+        val name = state.newCollectionName.trim()
         if (name.isBlank()) return
 
         viewModelScope.launch {
             collectionRepository.createCollection(
                 name = name,
-                description = _newCollectionDescription.value.trim(),
-                initialBookIds = _selectedBookIdsForNew.value.toList()
+                description = state.newCollectionDescription.trim(),
+                initialBookIds = state.selectedBookIdsForNew.toList()
             )
             onDismissCreateDialog()
         }
     }
 
-    fun deleteCollection(id: CollectionInfoId) {
-        viewModelScope.launch {
-            collectionRepository.deleteCollection(id)
-        }
-    }
-
-    fun onOpenAddBooksDialog(collection: CollectionInfo) {
-        _targetCollectionForAddBooks.value = collection
-    }
-
     fun onDismissAddBooksDialog() {
-        _targetCollectionForAddBooks.value = null
+        _uiState.update { it.copy(targetCollectionForAddBooks = null) }
     }
 
     fun toggleBookInTargetCollection(collectionId: CollectionInfoId, bookId: BookInfoId) {
-        val target = _targetCollectionForAddBooks.value ?: return
+        val target = _uiState.value.targetCollectionForAddBooks ?: return
         viewModelScope.launch {
             val containsBook = target.books.any { it.id == bookId }
             if (containsBook) {
@@ -135,12 +122,6 @@ class CollectionsViewModel(
             } else {
                 collectionRepository.addBookToCollection(collectionId, bookId)
             }
-        }
-    }
-
-    fun removeBookFromCollection(collectionId: CollectionInfoId, bookId: BookInfoId) {
-        viewModelScope.launch {
-            collectionRepository.removeBookFromCollection(collectionId, bookId)
         }
     }
 }

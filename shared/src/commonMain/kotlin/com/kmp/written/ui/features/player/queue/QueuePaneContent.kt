@@ -1,4 +1,4 @@
-package com.kmp.written.ui.features.player
+package com.kmp.written.ui.features.player.queue
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,7 +28,6 @@ import com.kmp.written.domain.player.models.PlayerChapter
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_close
-import written.shared.generated.resources.ic_list
 import written.shared.generated.resources.ic_play
 import kotlin.time.Duration
 
@@ -40,98 +39,75 @@ fun QueuePaneContent(
     onCloseClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.fillMaxSize()
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_list),
-                        contentDescription = "Queue",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Column {
+                Text(
+                    text = "Queue(${queue.size} chapters)",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (queue.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "Queue(${queue.size} chapters)",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = "Playing",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Thin,
                         )
-                        if (queue.isNotEmpty()) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Playing",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Thin,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                val currentChapterTitle = currentChapterUid?.let { currentId ->
-                                    queue.find { it.uid.value == currentId }
-                                }?.title
+                        val currentChapterTitle = currentChapterUid?.let { currentId ->
+                            queue.find { it.uid.value == currentId }
+                        }?.title
 
-                                Text(
-                                    text = " $currentChapterTitle",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        Text(
+                            text = " $currentChapterTitle",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
-                }
-
-                IconButton(onClick = onCloseClick) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_close),
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (queue.isEmpty()) {
-                Text(
-                    text = "Queue is empty",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 16.dp)
+            IconButton(onClick = onCloseClick) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_close),
+                    contentDescription = "Close",
                 )
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    itemsIndexed(queue, key = { _, item -> item.uid.value }) { index, chapter ->
-                        val isCurrent = chapter.uid.value == currentChapterUid
-                        QueueItemRow(
-                            chapter = chapter,
-                            isCurrent = isCurrent,
-                            itemIndex = index + 1,
-                            onClick = {
-                                onChapterSelect(chapter)
-                            }
-                        )
-                    }
+            }
+        }
+
+        if (queue.isEmpty()) {
+            Text(
+                text = "Queue is empty",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(vertical = 16.dp)
+            )
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                itemsIndexed(queue, key = { _, item -> item.uid.value }) { index, chapter ->
+                    val isCurrent = chapter.uid.value == currentChapterUid
+                    QueueItemRow(
+                        chapter = chapter,
+                        isCurrent = isCurrent,
+                        itemIndex = index + 1,
+                        onClick = { onChapterSelect(chapter) }
+                    )
                 }
             }
         }

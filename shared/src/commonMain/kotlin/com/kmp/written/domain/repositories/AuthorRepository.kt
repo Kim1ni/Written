@@ -3,6 +3,7 @@ package com.kmp.written.domain.repositories
 import com.kmp.written.domain.models.AuthorInfo
 import com.kmp.written.domain.models.AuthorInfoId
 import com.kmp.written.domain.models.BookInfo
+import com.kmp.written.domain.models.BookInfoId
 import kotlinx.coroutines.flow.Flow
 
 interface AuthorRepository {
@@ -20,5 +21,9 @@ interface AuthorRepository {
     suspend fun upsertAuthor(author: AuthorInfo)
 
     suspend fun deleteAuthor(authorId: AuthorInfoId)
+
+    suspend fun addAuthorToBook(bookId: BookInfoId, author: AuthorInfo)
+
+    suspend fun removeAuthorFromBook(bookId: BookInfoId, authorId: AuthorInfoId)
 
 }

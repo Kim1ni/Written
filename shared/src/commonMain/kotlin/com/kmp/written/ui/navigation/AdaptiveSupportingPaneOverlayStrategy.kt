@@ -68,15 +68,28 @@ private data class TwoPaneScene<T : Any>(
     override val content: @Composable () -> Unit
         get() = {
             Row(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(1.4f).fillMaxHeight()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(min = 600.dp)
+                        .fillMaxHeight()
+                ) {
                     mainEntry.Content()
                 }
-                VerticalDivider(Modifier.fillMaxHeight(),1.dp, MaterialTheme.colorScheme.outline)
+                VerticalDivider(
+                    modifier = Modifier.fillMaxHeight(),
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
                 Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     tonalElevation = 6.dp,
                     modifier = Modifier
-                        .widthIn(300.dp, 412.dp)
-                        .weight(0.6f)
+                        .widthIn(
+                            min = 300.dp,
+                            max = 400.dp
+                        )
                         .fillMaxHeight()
                 ) {
                     supportingEntry.Content()
@@ -102,7 +115,10 @@ private data class BottomSheetOverlayScene<T : Any>(
                 mainEntry.Content()
                 ModalBottomSheet(
                     onDismissRequest = onDismiss,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.widthIn(
+                        min = 300.dp,
+                        max = 640.dp
+                    )
                 ) {
                     supportingEntry.Content()
                 }

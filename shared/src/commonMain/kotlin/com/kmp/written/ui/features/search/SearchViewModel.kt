@@ -10,13 +10,13 @@ import com.kmp.written.domain.repositories.AuthorRepository
 import com.kmp.written.domain.repositories.BookRepository
 import com.kmp.written.domain.repositories.CollectionRepository
 import com.kmp.written.domain.repositories.TagRepository
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class SearchUiState(
     val searchQuery: String = "",
@@ -24,10 +24,10 @@ data class SearchUiState(
     val searchResults: List<BookInfo> = emptyList(),
     val authors: List<AuthorInfo> = emptyList(),
     val tags: List<TagInfo> = emptyList(),
-    val collections: List<CollectionInfo> = emptyList()
+    val collections: List<CollectionInfo> = emptyList(),
+    val isLoading: Boolean = true
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModel(
     private val bookRepository: BookRepository,
     authorRepository: AuthorRepository,
@@ -35,80 +35,58 @@ class SearchViewModel(
     collectionRepository: CollectionRepository
 ) : ViewModel() {
 
-    private val _searchQuery = MutableStateFlow("")
-    private val _selectedFilter = MutableStateFlow<SearchFilter?>(null)
+    private val _uiState = MutableStateFlow(SearchUiState(isLoading = true))
+    val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
-    private val authorsFlow: StateFlow<List<AuthorInfo>> = authorRepository.authors()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
+    private var searchJob: Job? = null
 
-    private val tagsFlow: StateFlow<List<TagInfo>> = tagRepository.tags()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-
-    private val collectionsFlow: StateFlow<List<CollectionInfo>> = collectionRepository.collections()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-
-    private val searchResultsFlow: StateFlow<List<BookInfo>> = _searchQuery
-        .flatMapLatest { query ->
-            _selectedFilter.flatMapLatest { filter ->
-                bookRepository.searchBooks(query = query, filter = filter)
+    init {
+        viewModelScope.launch {
+            combine(
+                authorRepository.authors(),
+                tagRepository.tags(),
+                collectionRepository.collections()
+            ) { authors, tags, collections ->
+                Triple(authors, tags, collections)
+            }.collect { (authors, tags, collections) ->
+                _uiState.update { current ->
+                    current.copy(
+                        authors = authors,
+                        tags = tags,
+                        collections = collections,
+                        isLoading = false
+                    )
+                }
             }
         }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
 
-    private val filterSourcesFlow = combine(
-        authorsFlow,
-        tagsFlow,
-        collectionsFlow
-    ) { authors, tags, collections ->
-        Triple(authors, tags, collections)
+        performSearch("", null)
     }
 
-    val uiState: StateFlow<SearchUiState> = combine(
-        _searchQuery,
-        _selectedFilter,
-        searchResultsFlow,
-        filterSourcesFlow
-    ) { query, filter, results, (authors, tags, collections) ->
-        SearchUiState(
-            searchQuery = query,
-            selectedFilter = filter,
-            searchResults = results,
-            authors = authors,
-            tags = tags,
-            collections = collections
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = SearchUiState()
-    )
+    private fun performSearch(query: String, filter: SearchFilter?) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            bookRepository.searchBooks(query = query, filter = filter)
+                .collect { results ->
+                    _uiState.update { it.copy(searchResults = results) }
+                }
+        }
+    }
 
     fun onQueryChange(newQuery: String) {
-        _searchQuery.value = newQuery
+        _uiState.update { it.copy(searchQuery = newQuery) }
+        performSearch(newQuery, _uiState.value.selectedFilter)
     }
 
     fun onFilterSelect(filter: SearchFilter?) {
-        _selectedFilter.value = if (_selectedFilter.value == filter) null else filter
+        val current = _uiState.value
+        val newFilter = if (current.selectedFilter == filter) null else filter
+        _uiState.update { it.copy(selectedFilter = newFilter) }
+        performSearch(current.searchQuery, newFilter)
     }
 
     fun clearSearch() {
-        _searchQuery.value = ""
-        _selectedFilter.value = null
+        _uiState.update { it.copy(searchQuery = "", selectedFilter = null) }
+        performSearch("", null)
     }
 }

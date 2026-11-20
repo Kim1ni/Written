@@ -117,4 +117,8 @@ class BookRepositoryImpl(
     override suspend fun updateBookLastPlayed(bookId: BookInfoId, chapterId: ChapterInfoId) {
         bookDao.updateBookLastPlayed(bookId, chapterId, Clock.System.now())
     }
+
+    override suspend fun updateBookDetails(bookId: BookInfoId, title: String, language: String) {
+        bookDao.updateBookDetails(bookId, title, language)
+    }
 }

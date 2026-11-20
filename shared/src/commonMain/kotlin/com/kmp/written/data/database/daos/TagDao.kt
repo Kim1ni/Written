@@ -37,6 +37,12 @@ abstract class TagDao {
     @Upsert
     abstract suspend fun upsertTag(tag: Tag)
 
+    @androidx.room3.Insert(onConflict = androidx.room3.OnConflictStrategy.IGNORE)
+    abstract suspend fun addTagToBook(crossRef: com.kmp.written.data.database.entities.BookTagCrossRef)
+
+    @Query("DELETE FROM book_tags WHERE bookId = :bookId AND tagId = :tagId")
+    abstract suspend fun removeTagFromBook(bookId: com.kmp.written.domain.models.BookInfoId, tagId: TagInfoId)
+
     @Query("""
         DELETE FROM tags
         WHERE id = :tagId

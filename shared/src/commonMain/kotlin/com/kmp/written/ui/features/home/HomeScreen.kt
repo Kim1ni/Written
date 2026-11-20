@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,40 +22,48 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.BookFormat
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookGridCard
 import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.Empty
+import com.kmp.written.ui.components.Loading
+import com.kmp.written.ui.components.NavigationControls
 import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 import written.shared.generated.resources.Res
@@ -70,13 +77,57 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    HomeScreenContent(
-        uiState = uiState,
-        onTagSelect = viewModel::selectTag,
-        onBookClick = onBookClick,
-        onImportFile = viewModel::importBook,
-        modifier = modifier
-    )
+
+    val filePickerLauncher = rememberFilePickerLauncher(
+        type = FileKitType.File(BookFormat.entries.map { it.value })
+    ) { platformFile: PlatformFile? ->
+        platformFile?.let { viewModel.importBook(it) }
+    }
+
+    if (uiState.errorMessage != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissError,
+            title = {
+                Text(
+                    text = "Import Notice",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = uiState.errorMessage!!,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissError) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+
+    when {
+        uiState.isLoading -> {
+            Loading(
+                texts = listOf(
+                    "Loading library...",
+                    "Fetching books...",
+                    "Preparing home..."
+                )
+            )
+        }
+        else -> {
+            HomeScreenContent(
+                uiState = uiState,
+                onTagSelect = viewModel::selectTag,
+                onBookClick = onBookClick,
+                onImportClick = { filePickerLauncher.launch() },
+                modifier = modifier
+            )
+        }
+    }
 }
 
 @Composable
@@ -84,15 +135,9 @@ fun HomeScreenContent(
     uiState: HomeUiState,
     onTagSelect: (TagInfo) -> Unit,
     onBookClick: (BookInfo) -> Unit,
-    onImportFile: (PlatformFile) -> Unit,
+    onImportClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val filePickerLauncher = rememberFilePickerLauncher(
-        type = FileKitType.File(BookFormat.entries.map { it.value })
-    ) { platformFile: PlatformFile? ->
-        platformFile?.let { onImportFile(it) }
-    }
-
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -121,11 +166,10 @@ fun HomeScreenContent(
                     text = "Loudly Written",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground
                 )
 
                 Button(
-                    onClick = { filePickerLauncher.launch() },
+                    onClick = onImportClick,
                     enabled = !uiState.isImporting,
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -152,7 +196,6 @@ fun HomeScreenContent(
                     Text(
                         text = if (uiState.isImporting) "Importing..." else "Import",
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -166,6 +209,7 @@ fun HomeScreenContent(
             if (uiState.tags.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -215,19 +259,11 @@ fun HomeScreenContent(
             }
 
             if (uiState.books.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No books added yet.\nClick the import button above to get started.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                Empty(
+                    message = "No books added yet.\nClick the import button above to get started.",
+                    actionLabel = "Import Book",
+                    onActionClick = onImportClick
+                )
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(160.dp),
@@ -268,15 +304,61 @@ fun LazyGridScope.recentReads(
     if (recentBooks.isEmpty()) return
 
     fullWidthItem {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "Recently read",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             val carouselState = rememberCarouselState(itemCount = { recentBooks.size })
+            var maxScrollIndex by remember(recentBooks.size) { mutableIntStateOf(recentBooks.size - 1) }
+
+            val canScrollBackward by remember(carouselState) {
+                derivedStateOf { carouselState.currentItem > 0 }
+            }
+            val canScrollForward by remember(carouselState, maxScrollIndex) {
+                derivedStateOf { carouselState.currentItem < maxScrollIndex }
+            }
+
+            val scope = rememberCoroutineScope()
+
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Recently read",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                NavigationControls(
+                    canGoPrevious = canScrollBackward,
+                    onPrevious = {
+                        scope.launch {
+                            val start = carouselState.currentItem
+                            val targetIndex = (start - 1).coerceAtLeast(0)
+                            if (targetIndex < start) {
+                                carouselState.animateScrollToItem(targetIndex)
+                                maxScrollIndex = recentBooks.size - 1
+                            }
+                        }
+                    },
+                    canGoNext = canScrollForward,
+                    onNext = {
+                        scope.launch {
+                            val start = carouselState.currentItem
+                            val targetIndex = (start + 1).coerceAtMost(recentBooks.size - 1)
+                            if (targetIndex > start) {
+                                carouselState.animateScrollToItem(targetIndex)
+                                if (carouselState.currentItem == start) {
+                                    maxScrollIndex = start
+                                }
+                            }
+                        }
+                    }
+                )
+            }
 
             HorizontalMultiBrowseCarousel(
                 state = carouselState,
@@ -335,7 +417,7 @@ private fun HomeScreenContentPreview() {
             ),
             onTagSelect = {},
             onBookClick = {},
-            onImportFile = {}
+            onImportClick = {},
         )
     }
 }

@@ -3,7 +3,6 @@ package com.kmp.written.ui.features.search
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +34,7 @@ import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookListItemCard
 import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.Loading
 import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 import org.koin.compose.viewmodel.koinViewModel
@@ -46,13 +46,28 @@ fun SearchScreen(
     viewModel: SearchViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    SearchScreenContent(
-        uiState = uiState,
-        onQueryChange = viewModel::onQueryChange,
-        onFilterSelect = viewModel::onFilterSelect,
-        onBookClick = onBookClick,
-        modifier = modifier
-    )
+
+    when {
+        uiState.isLoading -> {
+            Loading(
+                texts = listOf(
+                    "Searching library...",
+                    "Indexing authors & tags...",
+                    "Preparing search..."
+                )
+            )
+        }
+        else -> {
+            SearchScreenContent(
+                uiState = uiState,
+                onQueryChange = viewModel::onQueryChange,
+                onQueryClear = viewModel::clearSearch,
+                onFilterSelect = viewModel::onFilterSelect,
+                onBookClick = onBookClick,
+                modifier = modifier
+            )
+        }
+    }
 }
 
 @Composable
@@ -61,6 +76,7 @@ fun SearchScreenContent(
     onQueryChange: (String) -> Unit,
     onFilterSelect: (SearchFilter) -> Unit,
     onBookClick: (BookInfo) -> Unit,
+    onQueryClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -80,7 +96,7 @@ fun SearchScreenContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 16.dp)
+                .padding(16.dp)
         ) {
             SearchInput(
                 query = uiState.searchQuery,
@@ -88,11 +104,8 @@ fun SearchScreenContent(
                 onSearch = { onQueryChange(it) },
                 selectedFilter = uiState.selectedFilter,
                 onFilterClear = { uiState.selectedFilter?.let { onFilterSelect(it) } },
-                onClearClick = { onQueryChange("") },
+                onClearClick = onQueryClear,
                 modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .widthIn(288.dp, 850.dp)
-                    .fillMaxWidth()
                     .focusRequester(focusRequester)
             )
 
@@ -102,7 +115,6 @@ fun SearchScreenContent(
 
             if (!isSearching) {
                 LazyColumn(
-                    contentPadding = PaddingValues(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
@@ -140,8 +152,10 @@ fun SearchScreenContent(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .widthIn(288.dp, 850.dp)
+                        .fillMaxWidth()
                 ) {
                     item {
                         Row(
@@ -183,13 +197,11 @@ fun LazyListScope.collections(
                 text = "Playlists & Collections",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
             val collectionFilters = collections.map { SearchFilter.ByCollectionInfo(it) }
 
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.focusGroup()
             ) {
@@ -219,13 +231,11 @@ fun LazyListScope.authors(
                 text = "Authors",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
             val authorFilters = authors.map { SearchFilter.ByAuthorInfo(it) }
 
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.focusGroup()
             ) {
@@ -255,13 +265,11 @@ fun LazyListScope.tagsAndGenres(
                 text = "Tags & Genres",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
             val tagFilters = tags.map { SearchFilter.ByTagInfo(it) }
 
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.focusGroup()
             ) {
@@ -290,14 +298,12 @@ fun LazyListScope.allBooks(
                 text = "All Books",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
             searchResults.forEach { book ->
                 BookListItemCard(
                     book = book,
                     onClick = { onBookClick(book) },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
         }
@@ -315,9 +321,11 @@ private fun SearchScreenContentPreview() {
                 selectedFilter = null,
                 searchResults = PreviewUtil.sampleBooks,
                 authors = listOf(PreviewUtil.sampleAuthor1, PreviewUtil.sampleAuthor2),
-                tags = listOf(PreviewUtil.sampleTag1, PreviewUtil.sampleTag2)
+                tags = listOf(PreviewUtil.sampleTag1, PreviewUtil.sampleTag2),
+                isLoading = true,
             ),
             onQueryChange = {},
+            onQueryClear = {},
             onFilterSelect = {},
             onBookClick = {}
         )

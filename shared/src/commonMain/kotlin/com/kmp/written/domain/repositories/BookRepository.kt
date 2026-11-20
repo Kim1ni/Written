@@ -33,4 +33,6 @@ interface BookRepository {
 
     suspend fun updateBookLastPlayed(bookId: BookInfoId, chapterId: ChapterInfoId)
 
+    suspend fun updateBookDetails(bookId: BookInfoId, title: String, language: String)
+
 }

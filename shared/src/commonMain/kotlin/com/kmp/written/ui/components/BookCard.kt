@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
 import androidx.compose.foundation.style.Style
@@ -144,6 +145,7 @@ fun BookListItemCard(
             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
         ),
         modifier = modifier.fillMaxWidth()
+            .widthIn(288.dp, 850.dp)
     ) {
         Row(
             modifier = Modifier

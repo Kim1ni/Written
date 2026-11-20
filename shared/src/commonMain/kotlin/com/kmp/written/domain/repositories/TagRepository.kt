@@ -3,6 +3,7 @@ package com.kmp.written.domain.repositories
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.domain.models.TagInfoId
+import com.kmp.written.domain.models.BookInfoId
 import kotlinx.coroutines.flow.Flow
 
 interface TagRepository {
@@ -20,5 +21,9 @@ interface TagRepository {
     suspend fun upsertTag(tag: TagInfo)
 
     suspend fun deleteTag(tagId: TagInfoId)
+
+    suspend fun addTagToBook(bookId: BookInfoId, tag: TagInfo)
+
+    suspend fun removeTagFromBook(bookId: BookInfoId, tagId: TagInfoId)
 
 }

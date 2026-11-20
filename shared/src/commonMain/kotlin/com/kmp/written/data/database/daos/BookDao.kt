@@ -155,4 +155,12 @@ abstract class BookDao {
     """)
     abstract suspend fun updateBookLastPlayed(bookId: BookInfoId, chapterId: ChapterInfoId, playedAt: Instant)
 
+    @Query("""
+        UPDATE books 
+        SET title = :title,
+            language = :language
+        WHERE id = :bookId
+    """)
+    abstract suspend fun updateBookDetails(bookId: BookInfoId, title: String, language: String)
+
 }

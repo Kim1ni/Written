@@ -20,6 +20,7 @@ import com.kmp.written.ui.components.AppBottomNavigationBar
 import com.kmp.written.ui.components.AppNavDestination
 import com.kmp.written.ui.components.AppNavigationRail
 import com.kmp.written.ui.features.book_details.BookDetailsScreen
+import com.kmp.written.ui.features.collections.CollectionDetailsScreen
 import com.kmp.written.ui.features.collections.CollectionsScreen
 import com.kmp.written.ui.features.favorites.FavoritesScreen
 import com.kmp.written.ui.features.home.HomeScreen
@@ -30,6 +31,7 @@ import com.kmp.written.ui.features.player.VoiceSelectionScreen
 import com.kmp.written.ui.features.search.SearchScreen
 import com.kmp.written.ui.navigation.AppRoute
 import com.kmp.written.ui.navigation.BookDetails
+import com.kmp.written.ui.navigation.CollectionDetails
 import com.kmp.written.ui.navigation.Collections
 import com.kmp.written.ui.navigation.Favorites
 import com.kmp.written.ui.navigation.Home
@@ -73,6 +75,7 @@ fun App(
             is Collections -> AppNavDestination.COLLECTIONS
             is Favorites -> AppNavDestination.FAVORITES
             is BookDetails -> AppNavDestination.HOME
+            is CollectionDetails -> AppNavDestination.COLLECTIONS
             is Player -> AppNavDestination.HOME
             is PlayerQueue -> AppNavDestination.HOME
             is VoiceSelection -> AppNavDestination.HOME
@@ -101,6 +104,9 @@ fun App(
                 CollectionsScreen(
                     onBookClick = { book ->
                         appState.navigateTo(BookDetails(book.id))
+                    },
+                    onCollectionClick = { collection ->
+                        appState.navigateTo(CollectionDetails(collection.id))
                     }
                 )
             }
@@ -117,6 +123,19 @@ fun App(
                 BookDetailsScreen(
                     bookId = route.bookId,
                     onBackClick = { appState.navigateBack() },
+                    onNavigateToPlayer = { bookId, chapterId ->
+                        appState.navigateTo(Player(bookId, chapterId))
+                    }
+                )
+            }
+
+            entry<CollectionDetails> { route ->
+                CollectionDetailsScreen(
+                    collectionId = route.collectionId,
+                    onBackClick = { appState.navigateBack() },
+                    onBookClick = { book ->
+                        appState.navigateTo(BookDetails(book.id))
+                    },
                     onNavigateToPlayer = { bookId, chapterId ->
                         appState.navigateTo(Player(bookId, chapterId))
                     }

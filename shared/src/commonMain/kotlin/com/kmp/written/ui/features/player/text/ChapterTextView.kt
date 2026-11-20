@@ -1,4 +1,4 @@
-package com.kmp.written.ui.features.player
+package com.kmp.written.ui.features.player.text
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kmp.written.domain.player.models.ChapterPlayerState
+import com.kmp.written.ui.features.player.PlayerControlActions
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_arrow_back

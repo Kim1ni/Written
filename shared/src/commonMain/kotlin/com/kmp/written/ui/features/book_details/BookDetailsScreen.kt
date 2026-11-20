@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +33,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,13 +62,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kmp.written.domain.models.AuthorInfo
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.CollectionInfo
+import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookImage
 import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.Empty
+import com.kmp.written.ui.components.Loading
 import com.kmp.written.ui.components.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
@@ -71,10 +80,15 @@ import org.koin.compose.viewmodel.koinViewModel
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_add
 import written.shared.generated.resources.ic_arrow_back
+import written.shared.generated.resources.ic_delete_outline
+import written.shared.generated.resources.ic_done
+import written.shared.generated.resources.ic_edit
 import written.shared.generated.resources.ic_favorite_filled
 import written.shared.generated.resources.ic_favorite_outlined
 import written.shared.generated.resources.ic_more_vert
+import written.shared.generated.resources.ic_person
 import written.shared.generated.resources.ic_play
+import written.shared.generated.resources.ic_tag
 
 @Composable
 fun BookDetailsScreen(
@@ -90,28 +104,52 @@ fun BookDetailsScreen(
 
     val uiState by viewModel.uiState.collectAsState()
 
-    BookDetailsScreenContent(
-        uiState = uiState,
-        onBackClick = onBackClick,
-        onPlayClick = {
-            val targetChapter = viewModel.listen()
-            val book = uiState.book
-            if (book != null && targetChapter != null) {
-                onNavigateToPlayer(book.id, targetChapter.id)
-            }
-        },
-        onChapterClick = { chapter ->
-            val book = uiState.book
-            val playedChapterId = viewModel.playChapter(chapter)
-            if (book != null && playedChapterId != null) {
-                onNavigateToPlayer(book.id, playedChapterId)
-            }
-        },
-        onFavoriteToggle = viewModel::toggleFavorite,
-        onBookmarkToggle = viewModel::toggleBookmark,
-        onAddToCollectionClick = viewModel::onOpenAddToCollectionDialog,
-        modifier = modifier
-    )
+    when {
+        uiState.isLoading -> {
+            Loading(
+                texts = listOf(
+                    "Loading book details...",
+                    "Fetching chapters...",
+                    "Preparing metadata..."
+                )
+            )
+        }
+        uiState.book == null -> {
+            Empty(
+                message = "Book not found",
+                actionLabel = "Go Back",
+                onActionClick = onBackClick
+            )
+        }
+        else -> {
+            BookDetailsScreenContent(
+                uiState = uiState,
+                onBackClick = onBackClick,
+                onPlayClick = {
+                    val targetChapter = viewModel.listen()
+                    val book = uiState.book
+                    if (book != null && targetChapter != null) {
+                        onNavigateToPlayer(book.id, targetChapter.id)
+                    }
+                },
+                onChapterClick = { chapter ->
+                    val book = uiState.book
+                    val playedChapterId = viewModel.playChapter(chapter)
+                    if (book != null && playedChapterId != null) {
+                        onNavigateToPlayer(book.id, playedChapterId)
+                    }
+                },
+                onFavoriteToggle = viewModel::toggleFavorite,
+                onBookmarkToggle = viewModel::toggleBookmark,
+                onAddToCollectionClick = viewModel::onOpenAddToCollectionDialog,
+                onManageTagsClick = viewModel::onOpenManageTagsDialog,
+                onManageAuthorsClick = viewModel::onOpenManageAuthorsDialog,
+                onEditBookClick = viewModel::onOpenEditBookDialog,
+                onDeleteBookClick = viewModel::onOpenDeleteConfirmationDialog,
+                modifier = modifier
+            )
+        }
+    }
 
     if (uiState.showAddToCollectionDialog && uiState.book != null) {
         AddToCollectionDialog(
@@ -120,6 +158,78 @@ fun BookDetailsScreen(
             onToggleCollection = viewModel::toggleBookInCollection,
             onCreateNewCollection = viewModel::createNewCollectionAndAddBook,
             onDismiss = viewModel::onDismissAddToCollectionDialog
+        )
+    }
+
+    if (uiState.showManageTagsDialog && uiState.book != null) {
+        ManageTagsDialog(
+            currentBookTags = uiState.book!!.tags,
+            allTags = uiState.allTags,
+            newTagName = uiState.newTagName,
+            onNewTagNameChange = viewModel::onNewTagNameChange,
+            onAddNewTag = viewModel::addNewTagToBook,
+            onToggleTag = viewModel::toggleTagForBook,
+            onDismiss = viewModel::onDismissManageTagsDialog
+        )
+    }
+
+    if (uiState.showManageAuthorsDialog && uiState.book != null) {
+        ManageAuthorsDialog(
+            currentBookAuthors = uiState.book!!.authors,
+            allAuthors = uiState.allAuthors,
+            newAuthorName = uiState.newAuthorName,
+            onNewAuthorNameChange = viewModel::onNewAuthorNameChange,
+            onAddNewAuthor = viewModel::addNewAuthorToBook,
+            onToggleAuthor = viewModel::toggleAuthorForBook,
+            onDismiss = viewModel::onDismissManageAuthorsDialog
+        )
+    }
+
+    if (uiState.showDeleteConfirmationDialog && uiState.book != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissDeleteConfirmationDialog,
+            title = {
+                Text(
+                    text = "Delete Book",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to delete '${uiState.book!!.title}'? This action cannot be undone.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteBook(onDeleted = onBackClick)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::onDismissDeleteConfirmationDialog) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (uiState.showEditBookDialog) {
+        EditBookDialog(
+            title = uiState.editTitle,
+            language = uiState.editLanguage,
+            onTitleChange = viewModel::onEditTitleChange,
+            onLanguageChange = viewModel::onEditLanguageChange,
+            onDismiss = viewModel::onDismissEditBookDialog,
+            onConfirm = viewModel::saveBookEdits
         )
     }
 }
@@ -133,30 +243,20 @@ fun BookDetailsScreenContent(
     onFavoriteToggle: () -> Unit,
     onBookmarkToggle: (ChapterInfoId) -> Unit,
     onAddToCollectionClick: () -> Unit,
+    onManageTagsClick: () -> Unit,
+    onManageAuthorsClick: () -> Unit,
+    onEditBookClick: () -> Unit,
+    onDeleteBookClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val book = uiState.book!!
+    val chapters = uiState.chapters
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.fillMaxSize()
     ) {
-        val book = uiState.book
-        val chapters = uiState.chapters
-
-        if (book == null) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Book not found",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            return@Surface
-        }
-
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter
@@ -182,66 +282,91 @@ fun BookDetailsScreenContent(
                     )
             )
 
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-            ) {
-                val isCompact = maxWidth < 900.dp
-                if (isCompact) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        contentPadding = PaddingValues(bottom = 32.dp)
-                    ) {
-                        item(key = "book_details", contentType = "book_details") {
-                            BookDetails(
-                                onBackClick = onBackClick,
-                                book = book,
-                                onPlayClick = onPlayClick,
-                                onFavoriteToggle = onFavoriteToggle,
-                                onAddToCollectionClick = onAddToCollectionClick
-                            )
-                            Spacer(modifier = Modifier.height(24.dp))
-                        }
-
-                        bookChapters(
-                            chapters = chapters,
-                            onChapterClick = onChapterClick,
-                            onBookmarkToggle = onBookmarkToggle
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .focusGroup(),
+                    horizontalArrangement = Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_arrow_back),
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(32.dp)
-                    ) {
-                        val detailsWidth = if (this@BoxWithConstraints.maxWidth > 1000.dp) this@BoxWithConstraints.maxWidth / 3 else 320.dp
-                        Column(
-                            modifier = Modifier
-                                .width(detailsWidth)
-                                .verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            BookDetails(
-                                onBackClick = onBackClick,
-                                book = book,
-                                onPlayClick = onPlayClick,
-                                onFavoriteToggle = onFavoriteToggle,
-                                onAddToCollectionClick = onAddToCollectionClick
-                            )
-                        }
+                }
 
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 16.dp)
+                ) {
+                    val isCompact = maxWidth < 900.dp
+                    if (isCompact) {
                         LazyColumn(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             contentPadding = PaddingValues(bottom = 32.dp)
                         ) {
+                            item(key = "book_details", contentType = "book_details") {
+                                BookDetails(
+                                    book = book,
+                                    onPlayClick = onPlayClick,
+                                    onFavoriteToggle = onFavoriteToggle,
+                                    onAddToCollectionClick = onAddToCollectionClick,
+                                    onManageTagsClick = onManageTagsClick,
+                                    onManageAuthorsClick = onManageAuthorsClick,
+                                    onEditBookClick = onEditBookClick,
+                                    onDeleteBookClick = onDeleteBookClick
+                                )
+                                Spacer(modifier = Modifier.height(24.dp))
+                            }
+
                             bookChapters(
                                 chapters = chapters,
                                 onChapterClick = onChapterClick,
                                 onBookmarkToggle = onBookmarkToggle
                             )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(32.dp)
+                        ) {
+                            val detailsWidth = if (this@BoxWithConstraints.maxWidth > 1000.dp) this@BoxWithConstraints.maxWidth / 3 else 320.dp
+                            Column(
+                                modifier = Modifier
+                                    .width(detailsWidth)
+                                    .verticalScroll(rememberScrollState()),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                BookDetails(
+                                    book = book,
+                                    onPlayClick = onPlayClick,
+                                    onFavoriteToggle = onFavoriteToggle,
+                                    onAddToCollectionClick = onAddToCollectionClick,
+                                    onManageTagsClick = onManageTagsClick,
+                                    onManageAuthorsClick = onManageAuthorsClick,
+                                    onEditBookClick = onEditBookClick,
+                                    onDeleteBookClick = onDeleteBookClick
+                                )
+                            }
+
+                            LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                contentPadding = PaddingValues(bottom = 32.dp)
+                            ) {
+                                bookChapters(
+                                    chapters = chapters,
+                                    onChapterClick = onChapterClick,
+                                    onBookmarkToggle = onBookmarkToggle
+                                )
+                            }
                         }
                     }
                 }
@@ -252,11 +377,14 @@ fun BookDetailsScreenContent(
 
 @Composable
 fun BookDetails(
-    onBackClick: () -> Unit,
     book: BookInfo,
     onPlayClick: () -> Unit,
     onFavoriteToggle: () -> Unit,
     onAddToCollectionClick: () -> Unit,
+    onManageTagsClick: () -> Unit,
+    onManageAuthorsClick: () -> Unit,
+    onEditBookClick: () -> Unit = {},
+    onDeleteBookClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -274,30 +402,6 @@ fun BookDetails(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().focusGroup(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_arrow_back),
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            IconButton(onClick = onAddToCollectionClick) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_more_vert),
-                    contentDescription = "More options",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
         BookImage(
             coverPath = book.coverFilePath,
             contentDescription = book.title,
@@ -408,18 +512,104 @@ fun BookDetails(
                 )
             }
 
-            IconButton(
-                onClick = onAddToCollectionClick,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .size(48.dp)
-            ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_add),
-                    contentDescription = "Add to Playlist/Collection",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Box {
+                var showAddMenu by remember { mutableStateOf(false) }
+
+                IconButton(
+                    onClick = { showAddMenu = true },
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .size(48.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_more_vert),
+                        contentDescription = "More options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = showAddMenu,
+                    onDismissRequest = { showAddMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Add to Playlist") },
+                        onClick = {
+                            showAddMenu = false
+                            onAddToCollectionClick()
+                        },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_add),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Manage Tags") },
+                        onClick = {
+                            showAddMenu = false
+                            onManageTagsClick()
+                        },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_tag),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Manage Authors") },
+                        onClick = {
+                            showAddMenu = false
+                            onManageAuthorsClick()
+                        },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_person),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Edit Book") },
+                        onClick = {
+                            showAddMenu = false
+                            onEditBookClick()
+                        },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_edit),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "Delete Book",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        onClick = {
+                            showAddMenu = false
+                            onDeleteBookClick()
+                        },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_delete_outline),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    )
+                }
             }
         }
     }
@@ -601,6 +791,291 @@ private fun AddToCollectionDialog(
     )
 }
 
+@Composable
+fun ManageTagsDialog(
+    currentBookTags: List<TagInfo>,
+    allTags: List<TagInfo>,
+    newTagName: String,
+    onNewTagNameChange: (String) -> Unit,
+    onAddNewTag: () -> Unit,
+    onToggleTag: (TagInfo) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Manage Book Tags",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 400.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = newTagName,
+                        onValueChange = onNewTagNameChange,
+                        label = { Text("New Tag") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = onAddNewTag,
+                        enabled = newTagName.isNotBlank(),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Add")
+                    }
+                }
+
+                if (allTags.isNotEmpty()) {
+                    Text(
+                        text = "Select from existing tags:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    LazyVerticalStaggeredGrid(
+                        columns = StaggeredGridCells.Adaptive(minSize = 100.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalItemSpacing = 8.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                    ) {
+                        items(allTags, key = { it.id.value }) { tag ->
+                            val isSelected = currentBookTags.any { it.id == tag.id || it.name.equals(tag.name, ignoreCase = true) }
+                            val chipBg = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+                            val chipTextColor = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(32.dp))
+                                    .background(chipBg)
+                                    .clickable { onToggleTag(tag) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (isSelected) {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_done),
+                                            contentDescription = null,
+                                            tint = chipTextColor,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                    }
+                                    Text(
+                                        text = "#${tag.name}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = chipTextColor
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
+}
+
+@Composable
+fun ManageAuthorsDialog(
+    currentBookAuthors: List<AuthorInfo>,
+    allAuthors: List<AuthorInfo>,
+    newAuthorName: String,
+    onNewAuthorNameChange: (String) -> Unit,
+    onAddNewAuthor: () -> Unit,
+    onToggleAuthor: (AuthorInfo) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Manage Book Authors",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 400.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = newAuthorName,
+                        onValueChange = onNewAuthorNameChange,
+                        label = { Text("New Author") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = onAddNewAuthor,
+                        enabled = newAuthorName.isNotBlank(),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Add")
+                    }
+                }
+
+                if (allAuthors.isNotEmpty()) {
+                    Text(
+                        text = "Select from existing authors:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    LazyVerticalStaggeredGrid(
+                        columns = StaggeredGridCells.Adaptive(minSize = 120.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalItemSpacing = 8.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                    ) {
+                        items(allAuthors, key = { it.id.value }) { author ->
+                            val isSelected = currentBookAuthors.any { it.id == author.id || it.name.equals(author.name, ignoreCase = true) }
+                            val chipBg = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+                            val chipTextColor = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(32.dp))
+                                    .background(chipBg)
+                                    .clickable { onToggleAuthor(author) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (isSelected) {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_done),
+                                            contentDescription = null,
+                                            tint = chipTextColor,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                    }
+                                    Text(
+                                        text = author.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = chipTextColor
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
+}
+
+@Composable
+fun EditBookDialog(
+    title: String,
+    language: String,
+    onTitleChange: (String) -> Unit,
+    onLanguageChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Edit Book Details",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = onTitleChange,
+                    label = { Text("Title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = language,
+                    onValueChange = onLanguageChange,
+                    label = { Text("Language") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = title.isNotBlank(),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
 @DevicePreviews
 @Composable
 private fun BookDetailsScreenContentPreview() {
@@ -608,14 +1083,19 @@ private fun BookDetailsScreenContentPreview() {
         BookDetailsScreenContent(
             uiState = BookDetailsUiState(
                 book = PreviewUtil.sampleBook1,
-                chapters = PreviewUtil.sampleChapters
+                chapters = PreviewUtil.sampleChapters,
+                isLoading = false,
             ),
             onBackClick = {},
             onPlayClick = {},
             onChapterClick = {},
             onFavoriteToggle = {},
             onBookmarkToggle = {},
-            onAddToCollectionClick = {}
+            onAddToCollectionClick = {},
+            onManageTagsClick = {},
+            onManageAuthorsClick = {},
+            onEditBookClick = {},
+            onDeleteBookClick = {},
         )
     }
 }
