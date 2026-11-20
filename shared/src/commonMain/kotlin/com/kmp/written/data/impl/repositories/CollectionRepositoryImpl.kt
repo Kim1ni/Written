@@ -3,10 +3,10 @@ package com.kmp.written.data.impl.repositories
 import com.kmp.written.data.database.daos.CollectionDao
 import com.kmp.written.data.database.entities.CollectionBookCrossRef
 import com.kmp.written.data.database.entities.Collection
-import com.kmp.written.data.database.entities.toDomain
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.CollectionInfoId
+import com.kmp.written.domain.models.toDomain
 import com.kmp.written.domain.repositories.CollectionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map

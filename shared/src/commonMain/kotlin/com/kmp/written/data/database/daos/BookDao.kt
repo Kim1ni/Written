@@ -87,6 +87,9 @@ abstract class BookDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun addBook(book: Book)
 
+    @Query("SELECT * FROM books WHERE bookFilePath = :path LIMIT 1")
+    abstract suspend fun bookByPath(path: String): Book?
+
     @Upsert
     abstract suspend fun upsertAuthor(author: Author)
 

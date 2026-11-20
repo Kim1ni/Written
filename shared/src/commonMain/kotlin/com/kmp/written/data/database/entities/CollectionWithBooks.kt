@@ -24,11 +24,3 @@ class CollectionWithBooks {
     )
     var books: List<BookWithDetails> = emptyList()
 }
-
-fun CollectionWithBooks.toDomain(): CollectionInfo = CollectionInfo(
-    id = collection.id,
-    name = collection.name,
-    description = collection.description,
-    createdAt = collection.createdAt,
-    books = books.map { it.toDomain() }
-)

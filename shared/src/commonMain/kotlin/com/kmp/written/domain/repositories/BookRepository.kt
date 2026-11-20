@@ -6,6 +6,11 @@ import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.ui.features.search.SearchFilter
 import kotlinx.coroutines.flow.Flow
 
+class BookAlreadyExistsException(
+    val bookTitle: String = "",
+    message: String = "This book has already been added to your library."
+) : Exception(message)
+
 interface BookRepository {
 
     fun book(bookId: BookInfoId): Flow<BookInfo>

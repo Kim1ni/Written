@@ -42,7 +42,7 @@ import kotlinx.coroutines.Dispatchers
         Tag::class,
         Voice::class
     ],
-    version = 2,
+    version = 1,
     exportSchema = false
 )
 @ColumnTypeConverters(RoomTypeConverters::class)

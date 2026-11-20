@@ -19,6 +19,10 @@ abstract class TagDao {
     """)
     abstract fun tags(): Flow<List<Tag>>
 
+
+    @Query("SELECT * FROM tags WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
+    abstract suspend fun tagByName(name: String): Tag?
+
     @Transaction
     @Query("""
         SELECT * 

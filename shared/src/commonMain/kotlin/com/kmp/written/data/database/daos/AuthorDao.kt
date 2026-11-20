@@ -19,6 +19,9 @@ abstract class AuthorDao {
     """)
     abstract fun authors(): Flow<List<Author>>
 
+    @Query("SELECT * FROM authors WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
+    abstract suspend fun authorByName(name: String): Author?
+
     @Transaction
     @Query("""
         SELECT * 
