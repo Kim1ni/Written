@@ -2,7 +2,9 @@ package com.kmp.written.ui.features.collections
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
+import com.kmp.written.ui.components.fadingEdges
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -174,10 +176,17 @@ fun CollectionsScreenContent(
                 }
             }
 
+            val lazyListState = rememberLazyListState()
             LazyColumn(
+                state = lazyListState,
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .fadingEdges(
+                        lazyListState = lazyListState,
+                        orientation = Orientation.Vertical
+                    )
             ) {
                     items(uiState.customCollections, key = { it.id.value }) { collection ->
                         CustomCollectionRow(

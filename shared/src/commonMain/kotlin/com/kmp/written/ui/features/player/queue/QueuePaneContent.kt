@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.kmp.written.ui.components.fadingEdges
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -96,9 +99,16 @@ fun QueuePaneContent(
                 modifier = Modifier.padding(vertical = 16.dp)
             )
         } else {
+            val listState = rememberLazyListState()
             LazyColumn(
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .fadingEdges(
+                        lazyListState = listState,
+                        orientation = Orientation.Vertical
+                    )
             ) {
                 itemsIndexed(queue, key = { _, item -> item.uid.value }) { index, chapter ->
                     val isCurrent = chapter.uid.value == currentChapterUid

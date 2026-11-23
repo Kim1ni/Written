@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,9 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,7 +50,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.kmp.written.domain.player.models.ChapterPlayerState
+import com.kmp.written.ui.components.fadingEdges
 import com.kmp.written.ui.features.player.PlayerControlActions
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
@@ -89,6 +91,11 @@ fun ChapterTextView(
         (timeElapsed / totalDuration).toFloat().coerceIn(0f, 1f)
     } else 0f
 
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        onBackCompleted = onBackClick
+    )
+
     Box(modifier = modifier.fillMaxSize()) {
         // LAYER 1: Background
         Surface(
@@ -96,16 +103,7 @@ fun ChapterTextView(
             modifier = Modifier.fillMaxSize()
         ) {}
 
-        // LAYER 2: Sentence List with Fading Mask Gradient
-        val fadeMask = remember {
-            Brush.verticalGradient(
-                0.0f to Color.Transparent,
-                0.15f to Color.Black,
-                0.72f to Color.Black,
-                0.95f to Color.Transparent
-            )
-        }
-
+        // LAYER 2: Sentence List with Fading Edges
         val listState = rememberLazyListState()
         val density = LocalDensity.current
 
@@ -122,11 +120,11 @@ fun ChapterTextView(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = 0.99f }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(fadeMask, blendMode = BlendMode.DstIn)
-                }
+                .fadingEdges(
+                    lazyListState = listState,
+                    orientation = Orientation.Vertical,
+                    length = 64.dp
+                )
         ) {
             itemsIndexed(sentences) { index, text ->
                 val isCurrent = (index == currentSentenceIndex)

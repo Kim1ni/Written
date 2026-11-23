@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.kmp.written.ui.components.fadingEdges
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -75,9 +78,16 @@ fun VoiceSelectionPaneContent(
                 modifier = Modifier.padding(vertical = 16.dp)
             )
         } else {
+            val listState = rememberLazyListState()
             LazyColumn(
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .fadingEdges(
+                        lazyListState = listState,
+                        orientation = Orientation.Vertical
+                    )
             ) {
                 items(voices, key = { it.id.value }) { voice ->
                     val isSelected = selectedVoice?.id == voice.id

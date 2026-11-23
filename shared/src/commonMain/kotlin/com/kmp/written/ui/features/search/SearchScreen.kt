@@ -1,6 +1,7 @@
 package com.kmp.written.ui.features.search
 
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +38,7 @@ import com.kmp.written.ui.components.BookListItemCard
 import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.Loading
 import com.kmp.written.ui.components.PreviewUtil
+import com.kmp.written.ui.components.fadingEdges
 import com.kmp.written.ui.theme.AppTheme
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -114,12 +117,18 @@ fun SearchScreenContent(
             val isSearching = uiState.searchQuery.isNotBlank() || uiState.selectedFilter != null
 
             if (!isSearching) {
+                val defaultLazyListState = rememberLazyListState()
                 LazyColumn(
+                    state = defaultLazyListState,
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .widthIn(288.dp, 850.dp)
                         .fillMaxWidth()
+                        .fadingEdges(
+                            lazyListState = defaultLazyListState,
+                            orientation = Orientation.Vertical
+                        )
                 ) {
                     if (uiState.collections.isNotEmpty()) {
                         collections(
@@ -151,11 +160,17 @@ fun SearchScreenContent(
                     )
                 }
             } else {
+                val resultsLazyListState = rememberLazyListState()
                 LazyColumn(
+                    state = resultsLazyListState,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .widthIn(288.dp, 850.dp)
                         .fillMaxWidth()
+                        .fadingEdges(
+                            lazyListState = resultsLazyListState,
+                            orientation = Orientation.Vertical
+                        )
                 ) {
                     item {
                         Row(
@@ -200,10 +215,18 @@ fun LazyListScope.collections(
             )
 
             val collectionFilters = collections.map { SearchFilter.ByCollectionInfo(it) }
+            val collectionLazyListState = rememberLazyListState()
 
             LazyRow(
+                state = collectionLazyListState,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.focusGroup()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fadingEdges(
+                        lazyListState = collectionLazyListState,
+                        orientation = Orientation.Horizontal
+                    )
+                    .focusGroup()
             ) {
                 items(collectionFilters) { collectionFilter ->
                     SearchFilterItem(
@@ -234,10 +257,18 @@ fun LazyListScope.authors(
             )
 
             val authorFilters = authors.map { SearchFilter.ByAuthorInfo(it) }
+            val authorLazyListState = rememberLazyListState()
 
             LazyRow(
+                state = authorLazyListState,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.focusGroup()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fadingEdges(
+                        lazyListState = authorLazyListState,
+                        orientation = Orientation.Horizontal
+                    )
+                    .focusGroup()
             ) {
                 items(authorFilters) { authorFilter ->
                     SearchFilterItem(
@@ -268,10 +299,18 @@ fun LazyListScope.tagsAndGenres(
             )
 
             val tagFilters = tags.map { SearchFilter.ByTagInfo(it) }
+            val tagLazyListState = rememberLazyListState()
 
             LazyRow(
+                state = tagLazyListState,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.focusGroup()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fadingEdges(
+                        lazyListState = tagLazyListState,
+                        orientation = Orientation.Horizontal
+                    )
+                    .focusGroup()
             ) {
                 items(tagFilters) { tagFilter ->
                     SearchFilterItem(
