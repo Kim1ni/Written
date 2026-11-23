@@ -16,7 +16,7 @@ import com.kmp.written.domain.repositories.QueueRepository
 import com.kmp.written.domain.repositories.SettingsRepository
 import com.kmp.written.domain.repositories.TagRepository
 import com.kmp.written.domain.repositories.VoiceRepository
-import com.kmp.written.domain.tts.models.DefaultVoices
+import com.kmp.written.domain.player.tts.models.DefaultVoices
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.absolutePath
 import io.github.vinceglb.filekit.filesDir

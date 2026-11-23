@@ -5,7 +5,7 @@ import com.kmp.written.domain.models.VoiceInfo
 import com.kmp.written.domain.models.VoiceInfoId
 import com.kmp.written.domain.repositories.SettingsRepository
 import com.kmp.written.domain.repositories.VoiceRepository
-import com.kmp.written.domain.tts.TtsEngine
+import com.kmp.written.domain.player.tts.TtsEngine
 import io.github.jvoiceproject.piperjni.PiperJNI
 import io.github.jvoiceproject.piperjni.PiperVoice
 import io.github.jvoiceproject.piperjni.PiperVoiceConfig

@@ -6,7 +6,7 @@ import com.kmp.written.data.impl.downloader.OnnxMetadataInjector
 import com.kmp.written.domain.models.VoiceInfoId
 import com.kmp.written.domain.repositories.SettingsRepository
 import com.kmp.written.domain.repositories.VoiceRepository
-import com.kmp.written.domain.tts.TtsEngine
+import com.kmp.written.domain.player.tts.TtsEngine
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.absolutePath

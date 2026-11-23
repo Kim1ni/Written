@@ -1,4 +1,4 @@
-package com.kmp.written.domain.audio
+package com.kmp.written.domain.player.audio
 
 /**
  * Platform-agnostic interface for rendering raw audio output (typically 16-bit mono PCM).

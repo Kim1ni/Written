@@ -5,9 +5,9 @@ import com.kmp.written.AndroidAudioSink
 import com.kmp.written.AndroidSentenceSplitter
 import com.kmp.written.TrialTtsEngine
 import com.kmp.written.WrittenSimpleBasePlayer
-import com.kmp.written.domain.audio.AudioSink
+import com.kmp.written.domain.player.audio.AudioSink
 import com.kmp.written.domain.player.pipeline.SentenceSplitter
-import com.kmp.written.domain.tts.TtsEngine
+import com.kmp.written.domain.player.tts.TtsEngine
 import com.kmp.written.getDataStore
 import com.kmp.written.getDatabaseBuilder
 import org.koin.android.ext.koin.androidContext

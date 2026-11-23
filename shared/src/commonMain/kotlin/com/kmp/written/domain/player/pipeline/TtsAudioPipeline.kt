@@ -1,8 +1,8 @@
 package com.kmp.written.domain.player.pipeline
 
 import co.touchlab.kermit.Logger
-import com.kmp.written.domain.audio.AudioSink
-import com.kmp.written.domain.tts.TtsEngine
+import com.kmp.written.domain.player.audio.AudioSink
+import com.kmp.written.domain.player.tts.TtsEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart

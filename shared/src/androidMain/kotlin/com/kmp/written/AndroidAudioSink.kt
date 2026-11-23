@@ -3,7 +3,7 @@ package com.kmp.written
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import com.kmp.written.domain.audio.AudioSink
+import com.kmp.written.domain.player.audio.AudioSink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext

@@ -6,10 +6,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.kmp.written.domain.models.VoiceInfo
-import com.kmp.written.domain.models.VoiceInfoId
 import com.kmp.written.domain.repositories.SettingsRepository
 import com.kmp.written.domain.repositories.VoiceRepository
-import com.kmp.written.domain.tts.models.DefaultVoices
+import com.kmp.written.domain.player.tts.models.DefaultVoices
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map

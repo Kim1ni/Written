@@ -1,4 +1,4 @@
-package com.kmp.written.domain.tts
+package com.kmp.written.domain.player.tts
 
 import kotlinx.coroutines.flow.StateFlow
 
