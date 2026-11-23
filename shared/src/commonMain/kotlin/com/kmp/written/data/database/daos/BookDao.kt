@@ -29,7 +29,7 @@ abstract class BookDao {
         FROM books 
         WHERE id = :id
     """)
-    abstract fun book(id: BookInfoId): Flow<BookWithDetails>
+    abstract fun book(id: BookInfoId): Flow<BookWithDetails?>
 
     @Transaction
     @Query("""

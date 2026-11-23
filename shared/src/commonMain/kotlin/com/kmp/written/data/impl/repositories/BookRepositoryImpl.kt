@@ -22,8 +22,8 @@ class BookRepositoryImpl(
     private val tagDao: TagDao
 ) : BookRepository {
 
-    override fun book(bookId: BookInfoId): Flow<BookInfo> {
-        return bookDao.book(bookId).map { it.toDomain() }
+    override fun book(bookId: BookInfoId): Flow<BookInfo?> {
+        return bookDao.book(bookId).map { it?.toDomain() }
     }
 
     override fun books(): Flow<List<BookInfo>> {

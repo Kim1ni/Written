@@ -24,7 +24,7 @@ abstract class ChapterDao {
         FROM chapters 
         WHERE id = :id
     """)
-    abstract fun chapter(id: ChapterInfoId): Flow<ChapterWithProgress>
+    abstract fun chapter(id: ChapterInfoId): Flow<ChapterWithProgress?>
 
     @Transaction
     @Query("""

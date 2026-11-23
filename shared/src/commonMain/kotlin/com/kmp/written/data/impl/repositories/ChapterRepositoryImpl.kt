@@ -16,8 +16,8 @@ class ChapterRepositoryImpl(
     private val chapterDao: ChapterDao
 ) : ChapterRepository {
 
-    override fun chapter(chapterId: ChapterInfoId): Flow<ChapterInfo> {
-        return chapterDao.chapter(chapterId).map { it.toChapterInfo() }
+    override fun chapter(chapterId: ChapterInfoId): Flow<ChapterInfo?> {
+        return chapterDao.chapter(chapterId).map { it?.toChapterInfo() }
     }
 
     override fun chaptersInBook(bookId: BookInfoId): Flow<List<ChapterInfo>> {

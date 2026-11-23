@@ -13,7 +13,7 @@ class BookAlreadyExistsException(
 
 interface BookRepository {
 
-    fun book(bookId: BookInfoId): Flow<BookInfo>
+    fun book(bookId: BookInfoId): Flow<BookInfo?>
 
     fun books(): Flow<List<BookInfo>>
 

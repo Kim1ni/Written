@@ -10,7 +10,7 @@ interface ChapterRepository {
     /**
      * Returns a flow containing the episode given the [chapterId]
      */
-    fun chapter(chapterId: ChapterInfoId): Flow<ChapterInfo>
+    fun chapter(chapterId: ChapterInfoId): Flow<ChapterInfo?>
 
     /**
      * Returns a flow containing the list of chapters associated with the book with the
