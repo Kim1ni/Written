@@ -54,6 +54,7 @@ import com.kmp.written.domain.models.BookFormat
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookGridCard
+import com.kmp.written.ui.components.RecentBookCard
 import com.kmp.written.ui.components.DevicePreviews
 import com.kmp.written.ui.components.Empty
 import com.kmp.written.ui.components.Loading
@@ -212,7 +213,7 @@ fun HomeScreenContent(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 16.dp)
                         .focusGroup()
                 ) {
                     uiState.tags.forEach { tag ->
@@ -305,7 +306,7 @@ fun LazyGridScope.recentReads(
 
     fullWidthItem {
         Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             val carouselState = rememberCarouselState(itemCount = { recentBooks.size })
@@ -329,7 +330,6 @@ fun LazyGridScope.recentReads(
                     text = "Recently read",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 12.dp)
                 )
 
                 NavigationControls(
@@ -362,20 +362,18 @@ fun LazyGridScope.recentReads(
 
             HorizontalMultiBrowseCarousel(
                 state = carouselState,
-                preferredItemWidth = 299.dp,
+                preferredItemWidth = 260.dp,
                 itemSpacing = 12.dp,
-                contentPadding = PaddingValues(end = 16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
                     .focusGroup()
             ) { index ->
                 val book = recentBooks[index]
-                BookGridCard(
+                RecentBookCard(
                     book = book,
                     onClick = { onBookClick(book) },
                     modifier = Modifier
-                        .width(299.dp)
                         .maskClip(MaterialTheme.shapes.extraLarge)
                 )
             }
@@ -392,7 +390,6 @@ fun LazyGridScope.bookItems(
             text = "Your other books",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 8.dp)
         )
     }
 

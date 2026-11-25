@@ -155,7 +155,8 @@ fun AppNavigationRail(
             ) {
                 Icon(
                     painter = painterResource(if (railIsExpanded) Res.drawable.ic_menu_open else Res.drawable.ic_menu),
-                    contentDescription = if (railIsExpanded) "Collapse Rail" else "Expand Rail"
+                    contentDescription = if (railIsExpanded) "Collapse Rail" else "Expand Rail",
+
                 )
             }
         },
