@@ -4,7 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
-import com.kmp.written.ui.components.fadingEdges
+import com.kmp.written.ui.components.modifiers.fadingEdges
+import com.kmp.written.ui.components.modifiers.onKeyboardScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,11 +50,11 @@ import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.CollectionInfoId
 import com.kmp.written.ui.components.BookGridCard
-import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Empty
 import com.kmp.written.ui.components.Loading
 import com.kmp.written.ui.components.NavigationControls
-import com.kmp.written.ui.components.PreviewUtil
+import com.kmp.written.ui.components.models.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
@@ -184,9 +185,10 @@ fun CollectionsScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .fadingEdges(
-                        lazyListState = lazyListState,
+                        scrollableState = lazyListState,
                         orientation = Orientation.Vertical
                     )
+                    .onKeyboardScroll(lazyListState, Orientation.Vertical)
             ) {
                     items(uiState.customCollections, key = { it.id.value }) { collection ->
                         CustomCollectionRow(

@@ -1,6 +1,9 @@
 package com.kmp.written.ui.features.collections
 
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.kmp.written.ui.components.modifiers.onKeyboardScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -46,10 +49,10 @@ import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.CollectionInfoId
 import com.kmp.written.ui.components.BookGridCard
-import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Empty
 import com.kmp.written.ui.components.Loading
-import com.kmp.written.ui.components.PreviewUtil
+import com.kmp.written.ui.components.models.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -354,12 +357,14 @@ private fun CollectionBooksGrid(
             modifier = modifier
         )
     } else {
+        val lazyGridState = rememberLazyGridState()
         LazyVerticalGrid(
+            state = lazyGridState,
             columns = GridCells.Adaptive(150.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = modifier
+            modifier = modifier.onKeyboardScroll(lazyGridState, Orientation.Vertical)
         ) {
             items(books) { book ->
                 BookGridCard(

@@ -57,12 +57,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.kmp.written.ui.components.ActionItem
 import com.kmp.written.ui.components.BookImage
-import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Loading
-import com.kmp.written.ui.components.PreviewUtil
-import com.kmp.written.ui.components.fadingEdges
+import com.kmp.written.ui.components.models.PreviewUtil
+import com.kmp.written.ui.components.models.ActionItem
+import com.kmp.written.ui.components.modifiers.fadingEdges
+import com.kmp.written.ui.components.modifiers.onKeyboardPlayback
 import com.kmp.written.ui.features.player.queue.QueuePaneContent
 import com.kmp.written.ui.features.player.text.ChapterTextView
 import com.kmp.written.ui.features.player.voice.VoiceSelectionPaneContent
@@ -225,7 +226,10 @@ fun PlayerScreenContent(
 
     Surface(
         color = MaterialTheme.colorScheme.background,
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            .focusRequester(focusRequester)
+            .onKeyboardPlayback(uiState.isPlaying, playerControlActions)
     ) {
         Column(Modifier.fillMaxSize()) {
             // Top App Bar
@@ -309,8 +313,8 @@ fun PlayerScreenContent(
                         shape = RoundedCornerShape(16.dp),
                         shadowElevation = 8.dp,
                         modifier = Modifier
-                            .widthIn(max = 280.dp)
-                            .heightIn(max = 360.dp)
+                            .widthIn(min = 67.dp, max = 280.dp)
+                            .heightIn(min = 96.dp, max = 360.dp)
                             .fillMaxWidth(0.75f)
                             .aspectRatio(0.6188f)
                     ) {
@@ -331,7 +335,7 @@ fun PlayerScreenContent(
                 ) {
                     val fadeLength = 16.dp
                     Box(
-                        modifier = modifier
+                        modifier = Modifier
                             .graphicsLayer {
                                 compositingStrategy = CompositingStrategy.Offscreen
                             }
@@ -437,7 +441,7 @@ fun PlayerScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .fadingEdges(
-                            lazyListState = actionLazyListState,
+                            scrollableState = actionLazyListState,
                             orientation = Orientation.Horizontal
                         )
                         .focusGroup()

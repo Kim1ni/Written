@@ -3,6 +3,8 @@ package com.kmp.written.ui.features.search
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
+import com.kmp.written.ui.components.modifiers.fadingEdges
+import com.kmp.written.ui.components.modifiers.onKeyboardScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,10 +37,9 @@ import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookListItemCard
-import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Loading
-import com.kmp.written.ui.components.PreviewUtil
-import com.kmp.written.ui.components.fadingEdges
+import com.kmp.written.ui.components.models.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -126,9 +127,10 @@ fun SearchScreenContent(
                         .widthIn(288.dp, 850.dp)
                         .fillMaxWidth()
                         .fadingEdges(
-                            lazyListState = defaultLazyListState,
+                            scrollableState = defaultLazyListState,
                             orientation = Orientation.Vertical
                         )
+                        .onKeyboardScroll(defaultLazyListState, Orientation.Vertical)
                 ) {
                     if (uiState.collections.isNotEmpty()) {
                         collections(
@@ -168,9 +170,10 @@ fun SearchScreenContent(
                         .widthIn(288.dp, 850.dp)
                         .fillMaxWidth()
                         .fadingEdges(
-                            lazyListState = resultsLazyListState,
+                            scrollableState = resultsLazyListState,
                             orientation = Orientation.Vertical
                         )
+                        .onKeyboardScroll(resultsLazyListState, Orientation.Vertical)
                 ) {
                     item {
                         Row(
@@ -223,7 +226,7 @@ fun LazyListScope.collections(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fadingEdges(
-                        lazyListState = collectionLazyListState,
+                        scrollableState = collectionLazyListState,
                         orientation = Orientation.Horizontal
                     )
                     .focusGroup()
@@ -265,7 +268,7 @@ fun LazyListScope.authors(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fadingEdges(
-                        lazyListState = authorLazyListState,
+                        scrollableState = authorLazyListState,
                         orientation = Orientation.Horizontal
                     )
                     .focusGroup()
@@ -307,7 +310,7 @@ fun LazyListScope.tagsAndGenres(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fadingEdges(
-                        lazyListState = tagLazyListState,
+                        scrollableState = tagLazyListState,
                         orientation = Orientation.Horizontal
                     )
                     .focusGroup()

@@ -11,7 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
@@ -42,6 +45,7 @@ import com.kmp.written.ui.navigation.mainPaneMetaData
 import com.kmp.written.ui.navigation.rememberAdaptiveSupportingPaneOverlayStrategy
 import com.kmp.written.ui.navigation.rememberAppState
 import com.kmp.written.ui.navigation.supportingPaneMetaData
+import com.kmp.written.ui.components.modifiers.onKeyboardNavigation
 import com.kmp.written.ui.theme.AppTheme
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -58,6 +62,14 @@ fun App(
         val playerViewModel: PlayerViewModel = koinViewModel()
         val playerUiState by playerViewModel.uiState.collectAsState()
         val playingChapter = playerUiState.playerState.currentChapter
+
+        val rootFocusRequester = remember { FocusRequester() }
+
+        LaunchedEffect(Unit) {
+            try {
+                rootFocusRequester.requestFocus()
+            } catch (_: Exception) {}
+        }
 
         LaunchedEffect(openPlayerOnStart, playingChapter) {
             if (openPlayerOnStart && playingChapter != null) {
@@ -161,7 +173,12 @@ fun App(
             }
         }
 
-        Row(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(rootFocusRequester)
+                .onKeyboardNavigation(appState)
+        ) {
             if (appState.isShowingRail) {
                 AppNavigationRail(
                     currentDestination = currentDestination,

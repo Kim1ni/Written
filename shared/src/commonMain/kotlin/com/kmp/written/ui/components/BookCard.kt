@@ -48,9 +48,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.kmp.written.domain.models.BookInfo
+import com.kmp.written.ui.components.models.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 
-private val BookCardAspectRatio = 9 / 16f
+private const val BookCardAspectRatio = 9 / 16f
 
 /**
  * Shared shell for the cover-style cards (grid + recent).

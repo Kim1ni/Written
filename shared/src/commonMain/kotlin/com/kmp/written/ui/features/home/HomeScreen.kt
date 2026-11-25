@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -45,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -54,12 +56,14 @@ import com.kmp.written.domain.models.BookFormat
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookGridCard
-import com.kmp.written.ui.components.RecentBookCard
-import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Empty
 import com.kmp.written.ui.components.Loading
 import com.kmp.written.ui.components.NavigationControls
-import com.kmp.written.ui.components.PreviewUtil
+import com.kmp.written.ui.components.models.PreviewUtil
+import com.kmp.written.ui.components.RecentBookCard
+import com.kmp.written.ui.components.modifiers.fadingEdges
+import com.kmp.written.ui.components.modifiers.onKeyboardScroll
 import com.kmp.written.ui.theme.AppTheme
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -140,6 +144,7 @@ fun HomeScreenContent(
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
+    val lazyGridState = rememberLazyGridState()
 
     LaunchedEffect(Unit) {
         try {
@@ -267,11 +272,19 @@ fun HomeScreenContent(
                 )
             } else {
                 LazyVerticalGrid(
+                    state = lazyGridState,
                     columns = GridCells.Adaptive(160.dp),
                     contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .fadingEdges(
+                            scrollableState = lazyGridState,
+                            orientation = Orientation.Vertical
+                        )
+                        .focusRequester(focusRequester)
+                        .onKeyboardScroll(lazyGridState, Orientation.Vertical)
                 ) {
                     recentReads(
                         recentBooks = uiState.recentBooks,
@@ -367,6 +380,7 @@ fun LazyGridScope.recentReads(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
+                    .onKeyboardScroll(carouselState, Orientation.Horizontal)
                     .focusGroup()
             ) { index ->
                 val book = recentBooks[index]

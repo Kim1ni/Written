@@ -14,7 +14,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.kmp.written.ui.components.fadingEdges
+import com.kmp.written.ui.components.modifiers.fadingEdges
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -106,7 +106,7 @@ fun QueuePaneContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .fadingEdges(
-                        lazyListState = listState,
+                        scrollableState = listState,
                         orientation = Orientation.Vertical
                     )
             ) {

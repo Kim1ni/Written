@@ -1,4 +1,4 @@
-package com.kmp.written.ui.components
+package com.kmp.written.ui.components.models
 
 import androidx.compose.ui.tooling.preview.Devices.DESKTOP
 import androidx.compose.ui.tooling.preview.Devices.PIXEL_6

@@ -180,6 +180,18 @@ class BookDetailsViewModel(
         }
     }
 
+    fun deleteTag(tag: TagInfo) {
+        viewModelScope.launch {
+            tagRepository.deleteTag(tag.id)
+        }
+    }
+
+    fun deleteAuthor(author: AuthorInfo) {
+        viewModelScope.launch {
+            authorRepository.deleteAuthor(author.id)
+        }
+    }
+
     fun toggleBookInCollection(collection: CollectionInfo) {
         val book = uiState.value.book ?: return
         viewModelScope.launch {

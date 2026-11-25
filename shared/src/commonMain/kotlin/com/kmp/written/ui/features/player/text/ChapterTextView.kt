@@ -54,7 +54,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.kmp.written.domain.player.models.ChapterPlayerState
-import com.kmp.written.ui.components.fadingEdges
+import com.kmp.written.ui.components.modifiers.fadingEdges
+import com.kmp.written.ui.components.modifiers.onKeyboardPlayback
 import com.kmp.written.ui.features.player.PlayerControlActions
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
@@ -96,7 +97,11 @@ fun ChapterTextView(
         onBackCompleted = onBackClick
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onKeyboardPlayback(isPlaying, playerControlActions)
+    ) {
         // LAYER 1: Background
         Surface(
             color = MaterialTheme.colorScheme.background,
@@ -121,7 +126,7 @@ fun ChapterTextView(
             modifier = Modifier
                 .fillMaxSize()
                 .fadingEdges(
-                    lazyListState = listState,
+                    scrollableState = listState,
                     orientation = Orientation.Vertical,
                     length = 64.dp
                 )

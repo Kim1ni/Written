@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.theme.AppTheme
 
 @Composable

@@ -1,8 +1,8 @@
-package com.kmp.written.ui.components
+package com.kmp.written.ui.components.modifiers
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -19,12 +19,12 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun Modifier.fadingEdges(
-    lazyListState: LazyListState,
+    scrollableState: ScrollableState,
     orientation: Orientation,
     length: Dp = 48.dp
 ): Modifier {
-    val canScrollStart by remember { derivedStateOf { lazyListState.canScrollBackward } }
-    val canScrollEnd by remember { derivedStateOf { lazyListState.canScrollForward } }
+    val canScrollStart by remember { derivedStateOf { scrollableState.canScrollBackward } }
+    val canScrollEnd by remember { derivedStateOf { scrollableState.canScrollForward } }
 
     val startFade by animateFloatAsState(if (canScrollStart) 1f else 0f)
     val endFade by animateFloatAsState(if (canScrollEnd) 1f else 0f)

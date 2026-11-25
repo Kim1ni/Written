@@ -70,16 +70,17 @@ import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookImage
-import com.kmp.written.ui.components.DevicePreviews
+import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Empty
 import com.kmp.written.ui.components.Loading
-import com.kmp.written.ui.components.PreviewUtil
+import com.kmp.written.ui.components.models.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_add
 import written.shared.generated.resources.ic_arrow_back
+import written.shared.generated.resources.ic_close
 import written.shared.generated.resources.ic_delete_outline
 import written.shared.generated.resources.ic_done
 import written.shared.generated.resources.ic_edit
@@ -169,6 +170,7 @@ fun BookDetailsScreen(
             onNewTagNameChange = viewModel::onNewTagNameChange,
             onAddNewTag = viewModel::addNewTagToBook,
             onToggleTag = viewModel::toggleTagForBook,
+            onDeleteTag = viewModel::deleteTag,
             onDismiss = viewModel::onDismissManageTagsDialog
         )
     }
@@ -181,6 +183,7 @@ fun BookDetailsScreen(
             onNewAuthorNameChange = viewModel::onNewAuthorNameChange,
             onAddNewAuthor = viewModel::addNewAuthorToBook,
             onToggleAuthor = viewModel::toggleAuthorForBook,
+            onDeleteAuthor = viewModel::deleteAuthor,
             onDismiss = viewModel::onDismissManageAuthorsDialog
         )
     }
@@ -799,6 +802,7 @@ fun ManageTagsDialog(
     onNewTagNameChange: (String) -> Unit,
     onAddNewTag: () -> Unit,
     onToggleTag: (TagInfo) -> Unit,
+    onDeleteTag: (TagInfo) -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -890,6 +894,21 @@ fun ManageTagsDialog(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         color = chipTextColor
                                     )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onDeleteTag(tag) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_close),
+                                            contentDescription = "Delete tag",
+                                            tint = chipTextColor.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -913,6 +932,7 @@ fun ManageAuthorsDialog(
     onNewAuthorNameChange: (String) -> Unit,
     onAddNewAuthor: () -> Unit,
     onToggleAuthor: (AuthorInfo) -> Unit,
+    onDeleteAuthor: (AuthorInfo) -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -1004,6 +1024,21 @@ fun ManageAuthorsDialog(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         color = chipTextColor
                                     )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onDeleteAuthor(author) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_close),
+                                            contentDescription = "Delete author",
+                                            tint = chipTextColor.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

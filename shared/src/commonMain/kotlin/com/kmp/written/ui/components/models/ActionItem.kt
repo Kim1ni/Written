@@ -1,4 +1,4 @@
-package com.kmp.written.ui.components
+package com.kmp.written.ui.components.models
 
 import androidx.compose.runtime.Immutable
 import org.jetbrains.compose.resources.DrawableResource
