@@ -13,6 +13,10 @@ FYI: It was meant for fiction and storybooks mostly.
 
 # Logo
 
+<p align="center">
+  <img src="assets/logo.png" alt="Loudly Written Logo" width="120" />
+</p>
+
 # Demo
 
 # How to run the project
@@ -60,7 +64,7 @@ It's pretty straightforward. Choose the platform configuration up there, then ru
 
 # Architecture
 
-//Here
+![Loudly Written Architectural Diagram](assets/architecture.svg)
 
 # Roadmap
 - 
