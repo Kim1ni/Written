@@ -23,6 +23,7 @@ FYI: It was meant for fiction and storybooks mostly.
 
 ## Prerequisites
 
+- **API Keys Setup (`local.properties`)**: Create a `local.properties` file in the project root (see `local.properties.example`) and add your `GEMINI_API_KEY=your_key` for AI book metadata extraction.
 - **Active internet connection**: Needed initially to download voice models from Hugging Face — once downloaded, speech synthesis runs fully offline.
 - **Patience**: The TTS engine may take a moment to initialize on first launch, and voice models require time to download.
 - **Downloaded voice model (At least one)**: Select and download at least one voice model before playing a chapter.
@@ -36,6 +37,7 @@ It's pretty straightforward. Choose the platform configuration up there, then ru
 ## Multiplatform Libraries
 
 - **[Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html)**: Code sharing across Android and Desktop.
+- **[BuildKonfig](https://github.com/yshrsmz/BuildKonfig)**: Secure multiplatform BuildConfig generator for KMP API keys and environment properties.
 - **[Coil 3](https://coil-kt.github.io/coil/)**: Image Loading and caching for Compose Multiplatform.
 - **[FileKit](https://github.com/vinceglb/FileKit)**: Cross-platform file picker and document imports via native dialogs. 
 - **[Kermit](https://kermit.touchlab.co/)**: Logging library for Kotlin Multiplatform projects.
