@@ -8,9 +8,10 @@ import ai.koog.prompt.executor.clients.google.GoogleModels
 import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
+import com.kmp.written.BuildKonfig
 import org.koin.dsl.module
 
-const val apiKey = ""
+val apiKey = BuildKonfig.GEMINI_API_KEY
 
 val aiModule = module {
     single<KoogHttpClient.Factory> { KtorKoogHttpClient.Factory() }

@@ -2,6 +2,8 @@ package com.kmp.written.di
 
 import com.kmp.written.data.impl.downloader.FileDownloaderImpl
 import com.kmp.written.data.metadata.ManualBookMetadataReaderImpl
+import com.kmp.written.data.metadata.curator.AudiobookCuratorReader
+import com.kmp.written.data.metadata.curator.FallbackBookMetadataReader
 import com.kmp.written.domain.downloader.FileDownloader
 import com.kmp.written.domain.metadata.BookMetadataReader
 import com.kmp.written.domain.player.ChapterPlayer
@@ -21,8 +23,21 @@ val downloadModule = module {
     singleOf(::FileDownloaderImpl) { bind<FileDownloader>() }
 }
 
+//val metadataModule = module {
+//    singleOf(::ManualBookMetadataReaderImpl) { bind<BookMetadataReader>() }
+//}
 val metadataModule = module {
-    singleOf(::ManualBookMetadataReaderImpl) { bind<BookMetadataReader>() }
+    single<BookMetadataReader> {
+        FallbackBookMetadataReader(
+            primary = AudiobookCuratorReader(
+                llmModel = get(),
+                promptExecutor = get(),
+                authorRepository = get(),
+                tagRepository = get(),
+            ),
+            fallback = ManualBookMetadataReaderImpl(),
+        )
+    }
 }
 
 expect val platformModule: Module

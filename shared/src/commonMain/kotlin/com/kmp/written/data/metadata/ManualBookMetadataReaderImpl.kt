@@ -28,6 +28,9 @@ import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.measureTimedValue
 
+/**
+ * The core of the [BookMetadataReader] interface.
+ */
 class ManualBookMetadataReaderImpl : BookMetadataReader {
 
     private val logger = Logger.withTag("ManualBookMetadataReaderImpl")
