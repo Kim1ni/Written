@@ -1,6 +1,19 @@
 package com.kmp.written.domain.player.pipeline
 
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+
+/**
+ * Estimates reading/listening duration from text content at standard speaking rate (~150 words/min = 2.5 words/sec).
+ */
+fun estimateTextDuration(text: String): Duration {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return Duration.ZERO
+    val wordCount = trimmed.split(Regex("\\s+")).size
+    val ms = (wordCount / 2.5 * 1000).toLong().coerceAtLeast(100L)
+    return ms.milliseconds
+}
 
 class TimelineSentence(val text: String) {
     @Volatile
@@ -8,10 +21,7 @@ class TimelineSentence(val text: String) {
 
     companion object {
         fun estimateDuration(text: String): Long {
-            val trimmed = text.trim()
-            if (trimmed.isEmpty()) return 0L
-            val wordCount = trimmed.split(Regex("\\s+")).size
-            return (wordCount / 2.5 * 1000).toLong().coerceAtLeast(100L)
+            return estimateTextDuration(text).inWholeMilliseconds
         }
     }
 }

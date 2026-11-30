@@ -7,6 +7,7 @@ import com.kmp.written.domain.models.BookFormat
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
+import com.kmp.written.domain.player.pipeline.estimateTextDuration
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.absolutePath

@@ -16,6 +16,7 @@ import com.kmp.written.domain.metadata.BookMetadataReader
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
+import com.kmp.written.domain.player.pipeline.estimateTextDuration
 import com.kmp.written.domain.repositories.AuthorRepository
 import com.kmp.written.domain.repositories.TagRepository
 import io.github.vinceglb.filekit.FileKit
@@ -266,7 +267,7 @@ class AudiobookCuratorReader(
         content = content,
         lastPlayedSentenceIndex = 0,
         playedDuration = Duration.ZERO,
-        totalDuration = Duration.ZERO,
+        totalDuration = estimateTextDuration(content.ifBlank { summary }),
         isBookmarked = false,
     )
 
