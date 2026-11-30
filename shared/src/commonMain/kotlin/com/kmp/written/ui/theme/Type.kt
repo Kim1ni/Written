@@ -5,10 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.compose.resources.Font
 import written.shared.generated.resources.Res
-import written.shared.generated.resources.rubikdirt_regular
+import written.shared.generated.resources.literata_regular
 import written.shared.generated.resources.varelaround_regular
-
-//val AppTypography = Typography()
 
 @Composable
 fun getBodyFontFamily() = FontFamily(
@@ -17,7 +15,7 @@ fun getBodyFontFamily() = FontFamily(
 
 @Composable
 fun getDisplayFontFamily() = FontFamily(
-    Font(Res.font.rubikdirt_regular)
+    Font(Res.font.literata_regular)
 )
 
 @Composable
@@ -33,10 +31,10 @@ fun appTypography(): Typography {
         headlineLarge = baseline.headlineLarge.copy(fontFamily = displayFontFamily),
         headlineMedium = baseline.headlineMedium.copy(fontFamily = displayFontFamily),
         headlineSmall = baseline.headlineSmall.copy(fontFamily = displayFontFamily),
-        titleLarge = baseline.titleLarge.copy(fontFamily = bodyFontFamily),
+        titleLarge = baseline.titleLarge.copy(fontFamily = displayFontFamily),
         titleMedium = baseline.titleMedium.copy(fontFamily = bodyFontFamily),
         titleSmall = baseline.titleSmall.copy(fontFamily = bodyFontFamily),
-        bodyLarge = baseline.bodyLarge.copy(fontFamily = bodyFontFamily),
+        bodyLarge = baseline.bodyLarge.copy(fontFamily = displayFontFamily),
         bodyMedium = baseline.bodyMedium.copy(fontFamily = bodyFontFamily),
         bodySmall = baseline.bodySmall.copy(fontFamily = bodyFontFamily),
         labelLarge = baseline.labelLarge.copy(fontFamily = bodyFontFamily),

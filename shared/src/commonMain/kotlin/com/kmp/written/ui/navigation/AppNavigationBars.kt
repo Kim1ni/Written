@@ -1,4 +1,4 @@
-package com.kmp.written.ui.components
+package com.kmp.written.ui.navigation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,11 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.kmp.written.ui.navigation.Collections
-import com.kmp.written.ui.navigation.Favorites
-import com.kmp.written.ui.navigation.Home
-import com.kmp.written.ui.navigation.Search
-import com.kmp.written.ui.navigation.TopLevelRoute
 import com.kmp.written.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource

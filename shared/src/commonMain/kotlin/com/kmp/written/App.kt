@@ -18,9 +18,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import com.kmp.written.ui.components.AppBottomNavigationBar
-import com.kmp.written.ui.components.AppNavDestination
-import com.kmp.written.ui.components.AppNavigationRail
+import com.kmp.written.ui.navigation.AppBottomNavigationBar
+import com.kmp.written.ui.navigation.AppNavDestination
+import com.kmp.written.ui.navigation.AppNavigationRail
 import com.kmp.written.ui.features.book_details.BookDetailsScreen
 import com.kmp.written.ui.features.collections.CollectionDetailsScreen
 import com.kmp.written.ui.features.collections.CollectionsScreen

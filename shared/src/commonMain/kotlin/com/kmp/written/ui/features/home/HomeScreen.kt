@@ -1,5 +1,6 @@
 package com.kmp.written.ui.features.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -47,6 +48,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -213,15 +220,23 @@ fun HomeScreenContent(
             }
 
             if (uiState.tags.isNotEmpty()) {
-                FlowRow(
+                val lazyListState = rememberLazyListState()
+                LazyRow(
+                    state = lazyListState,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .fadingEdges(
+                            scrollableState = lazyListState,
+                            orientation = Orientation.Horizontal
+                        )
                         .focusGroup()
                 ) {
-                    uiState.tags.forEach { tag ->
+                    items(
+                        items = uiState.tags,
+                        key = { it.id.value }
+                    ) { tag ->
                         val isSelected = uiState.selectedTag?.id == tag.id
                         val chipBg = if (isSelected) {
                             MaterialTheme.colorScheme.primaryContainer
@@ -233,33 +248,26 @@ fun HomeScreenContent(
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         }
-
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(32.dp))
-                                .background(chipBg)
-                                .clickable { onTagSelect(tag) }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (isSelected) {
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onTagSelect(tag) },
+                            leadingIcon = {
+                                AnimatedVisibility (isSelected) {
                                     Icon(
                                         painter = painterResource(Res.drawable.ic_done),
-                                        contentDescription = null,
+                                        contentDescription = "#${tag.name}",
                                         tint = chipTextColor,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
                                 }
-                                Text(
-                                    text = "#${tag.name}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = chipTextColor
-                                )
-                            }
-                        }
+                            },
+                            label = { Text(text = "#${tag.name}") },
+                            shape = RoundedCornerShape(32.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = chipBg,
+                                labelColor = chipTextColor
+                            )
+                        )
                     }
                 }
             }

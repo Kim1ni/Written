@@ -238,7 +238,7 @@ private val highContrastDarkColorScheme = darkColorScheme(
 
 @Composable
 fun AppTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,//isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
