@@ -208,62 +208,6 @@ object DefaultVoices {
         description = "Lightweight Southern British female voice.",
     )
 
-    // --- German ---
-
-    val THORSTEN_HIGH = createVoiceInfo(
-        id = "de_DE-thorsten-high",
-        voiceName = "Thorsten (High)",
-        speaker = "thorsten",
-        languageCode = "de",
-        country = "DE",
-        quality = "high",
-        description = "Deep, resonant German male narrator.",
-    )
-
-    val THORSTEN_MEDIUM = createVoiceInfo(
-        id = "de_DE-thorsten-medium",
-        voiceName = "Thorsten (Medium)",
-        speaker = "thorsten",
-        languageCode = "de",
-        country = "DE",
-        quality = "medium",
-        description = "Clear German male voice.",
-    )
-
-    // --- French ---
-
-    val UPMC_MEDIUM = createVoiceInfo(
-        id = "fr_FR-upmc-medium",
-        voiceName = "UpMC (Medium)",
-        speaker = "upmc",
-        languageCode = "fr",
-        country = "FR",
-        quality = "medium",
-        description = "Smooth, natural French female voice.",
-    )
-
-    // --- Spanish ---
-
-    val DAVEN_MEDIUM = createVoiceInfo(
-        id = "es_ES-daven-medium",
-        voiceName = "Daven (Medium)",
-        speaker = "daven",
-        languageCode = "es",
-        country = "ES",
-        quality = "medium",
-        description = "Clear and articulate Spanish male narrator.",
-    )
-
-    val SHARVARD_MEDIUM = createVoiceInfo(
-        id = "es_ES-sharvard-medium",
-        voiceName = "Sharvard (Medium)",
-        speaker = "sharvard",
-        languageCode = "es",
-        country = "ES",
-        quality = "medium",
-        description = "Expressive Spanish female narrator.",
-    )
-
     val voices: List<VoiceInfo> = listOf(
         LESSAC_MEDIUM,
         LJ_SPEECH_HIGH,
@@ -282,11 +226,6 @@ object DefaultVoices {
         ALAN_MEDIUM,
         SEMAINE_MEDIUM,
         SOUTHERN_ENGLISH_FEMALE_LOW,
-        THORSTEN_HIGH,
-        THORSTEN_MEDIUM,
-        UPMC_MEDIUM,
-        DAVEN_MEDIUM,
-        SHARVARD_MEDIUM,
     )
 
     fun fromId(id: String): VoiceInfo? = voices.find { it.id.value.equals(id, ignoreCase = true) }
