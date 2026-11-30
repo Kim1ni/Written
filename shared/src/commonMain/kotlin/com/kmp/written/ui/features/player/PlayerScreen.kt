@@ -136,6 +136,8 @@ fun PlayerScreen(
                         onSpeedClick = viewModel::toggleSpeed,
                         onVoiceClick = onOpenVoiceClick,
                         onQueueClick = onOpenQueueClick,
+                        onPreviousChapterClick = playerControlActions.onPrevious,
+                        onNextChapterClick = playerControlActions.onNext,
                         onBackClick = { isTextViewMode = false },
                         modifier = modifier.then(
                             if (uiState.isPlaying) Modifier.keepScreenOn()
@@ -535,16 +537,22 @@ fun PlayerScreenContent(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Player Controls
+                val canPrevious = uiState.currentChapterIndex > 0 || uiState.timeElapsed > 3.seconds
+                val canNext = uiState.currentChapterIndex < uiState.totalChaptersCount - 1
+
                 Row(
                     modifier = Modifier.fillMaxWidth().focusGroup(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = playerControlActions.onPrevious) {
+                    IconButton(
+                        onClick = playerControlActions.onPrevious,
+                        enabled = canPrevious
+                    ) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_skip_previous),
                             contentDescription = "Previous Chapter",
-                            tint = MaterialTheme.colorScheme.onBackground,
+                            tint = if (canPrevious) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.38f),
                             modifier = Modifier.size(28.dp)
                         )
                     }
@@ -604,11 +612,14 @@ fun PlayerScreenContent(
                         )
                     }
 
-                    IconButton(onClick = playerControlActions.onNext) {
+                    IconButton(
+                        onClick = playerControlActions.onNext,
+                        enabled = canNext
+                    ) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_skip_next),
                             contentDescription = "Next Chapter",
-                            tint = MaterialTheme.colorScheme.onBackground,
+                            tint = if (canNext) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.38f),
                             modifier = Modifier.size(28.dp)
                         )
                     }
