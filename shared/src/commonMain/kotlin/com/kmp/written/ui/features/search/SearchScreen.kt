@@ -24,8 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -37,10 +39,12 @@ import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookListItemCard
-import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Loading
+import com.kmp.written.ui.components.NavigationControls
+import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.models.PreviewUtil
 import com.kmp.written.ui.theme.AppTheme
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -183,7 +187,7 @@ fun SearchScreenContent(
                         ) {
                             Text(
                                 text = "Search Results (${uiState.searchResults.size})",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -201,45 +205,85 @@ fun SearchScreenContent(
     }
 }
 
+@Composable
+fun SearchFilterSection(
+    title: String,
+    filters: List<SearchFilter>,
+    selectedFilter: SearchFilter?,
+    onFilterSelect: (SearchFilter) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val lazyListState = rememberLazyListState()
+    val canGoPrevious by remember { derivedStateOf { lazyListState.canScrollBackward } }
+    val canGoNext by remember { derivedStateOf { lazyListState.canScrollForward } }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            NavigationControls(
+                canGoPrevious = canGoPrevious,
+                onPrevious = {
+                    coroutineScope.launch {
+                        val target = (lazyListState.firstVisibleItemIndex - 2).coerceAtLeast(0)
+                        lazyListState.animateScrollToItem(target)
+                    }
+                },
+                canGoNext = canGoNext,
+                onNext = {
+                    coroutineScope.launch {
+                        val target = lazyListState.firstVisibleItemIndex + 2
+                        lazyListState.animateScrollToItem(target)
+                    }
+                }
+            )
+        }
+
+        LazyRow(
+            state = lazyListState,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fadingEdges(
+                    scrollableState = lazyListState,
+                    orientation = Orientation.Horizontal
+                )
+                .focusGroup()
+        ) {
+            items(filters) { filter ->
+                SearchFilterItem(
+                    filter = filter,
+                    onClick = { onFilterSelect(filter) },
+                    isSelected = selectedFilter == filter
+                )
+            }
+        }
+    }
+}
+
 fun LazyListScope.collections(
     collections: List<CollectionInfo>,
     selectedFilter: SearchFilter?,
     onFilterSelect: (SearchFilter) -> Unit
 ) {
     item {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "Playlists & Collections",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-
-            val collectionFilters = collections.map { SearchFilter.ByCollectionInfo(it) }
-            val collectionLazyListState = rememberLazyListState()
-
-            LazyRow(
-                state = collectionLazyListState,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fadingEdges(
-                        scrollableState = collectionLazyListState,
-                        orientation = Orientation.Horizontal
-                    )
-                    .focusGroup()
-            ) {
-                items(collectionFilters) { collectionFilter ->
-                    SearchFilterItem(
-                        filter = collectionFilter,
-                        onClick = { onFilterSelect(collectionFilter) },
-                        isSelected = selectedFilter == collectionFilter
-                    )
-                }
-            }
-        }
+        SearchFilterSection(
+            title = "Playlists & Collections",
+            filters = collections.map { SearchFilter.ByCollectionInfo(it) },
+            selectedFilter = selectedFilter,
+            onFilterSelect = onFilterSelect
+        )
     }
 }
 
@@ -249,39 +293,12 @@ fun LazyListScope.authors(
     onFilterSelect: (SearchFilter) -> Unit
 ) {
     item {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "Authors",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-
-            val authorFilters = authors.map { SearchFilter.ByAuthorInfo(it) }
-            val authorLazyListState = rememberLazyListState()
-
-            LazyRow(
-                state = authorLazyListState,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fadingEdges(
-                        scrollableState = authorLazyListState,
-                        orientation = Orientation.Horizontal
-                    )
-                    .focusGroup()
-            ) {
-                items(authorFilters) { authorFilter ->
-                    SearchFilterItem(
-                        filter = authorFilter,
-                        onClick = { onFilterSelect(authorFilter) },
-                        isSelected = selectedFilter == authorFilter
-                    )
-                }
-            }
-        }
+        SearchFilterSection(
+            title = "Authors",
+            filters = authors.map { SearchFilter.ByAuthorInfo(it) },
+            selectedFilter = selectedFilter,
+            onFilterSelect = onFilterSelect
+        )
     }
 }
 
@@ -291,39 +308,12 @@ fun LazyListScope.tagsAndGenres(
     onFilterSelect: (SearchFilter) -> Unit
 ) {
     item {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "Tags & Genres",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-
-            val tagFilters = tags.map { SearchFilter.ByTagInfo(it) }
-            val tagLazyListState = rememberLazyListState()
-
-            LazyRow(
-                state = tagLazyListState,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fadingEdges(
-                        scrollableState = tagLazyListState,
-                        orientation = Orientation.Horizontal
-                    )
-                    .focusGroup()
-            ) {
-                items(tagFilters) { tagFilter ->
-                    SearchFilterItem(
-                        filter = tagFilter,
-                        onClick = { onFilterSelect(tagFilter) },
-                        isSelected = selectedFilter == tagFilter
-                    )
-                }
-            }
-        }
+        SearchFilterSection(
+            title = "Tags & Genres",
+            filters = tags.map { SearchFilter.ByTagInfo(it) },
+            selectedFilter = selectedFilter,
+            onFilterSelect = onFilterSelect
+        )
     }
 }
 
@@ -350,7 +340,6 @@ fun LazyListScope.allBooks(
             }
         }
     }
-
 }
 
 @DevicePreviews

@@ -34,7 +34,7 @@ fun appTypography(): Typography {
         titleLarge = baseline.titleLarge.copy(fontFamily = displayFontFamily),
         titleMedium = baseline.titleMedium.copy(fontFamily = bodyFontFamily),
         titleSmall = baseline.titleSmall.copy(fontFamily = bodyFontFamily),
-        bodyLarge = baseline.bodyLarge.copy(fontFamily = displayFontFamily),
+        bodyLarge = baseline.bodyLarge.copy(fontFamily = bodyFontFamily),
         bodyMedium = baseline.bodyMedium.copy(fontFamily = bodyFontFamily),
         bodySmall = baseline.bodySmall.copy(fontFamily = bodyFontFamily),
         labelLarge = baseline.labelLarge.copy(fontFamily = bodyFontFamily),
