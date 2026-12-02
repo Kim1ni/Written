@@ -23,8 +23,6 @@ data class BookInfo(
     val isFavorite: Boolean = false
 )
 
-@Serializable
-@SerialName("BookFormat")
 enum class BookFormat(val value: String) {
     EPUB("epub"),
     PDF("pdf"), // Add the more, the later
