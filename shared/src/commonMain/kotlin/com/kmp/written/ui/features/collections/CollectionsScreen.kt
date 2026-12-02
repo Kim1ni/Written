@@ -149,7 +149,7 @@ fun CollectionsScreenContent(
             ) {
                 Text(
                     text = "Collections",
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )

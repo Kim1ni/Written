@@ -1,5 +1,6 @@
 package com.kmp.written
 
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.metadata
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import com.kmp.written.ui.navigation.AppBottomNavigationBar
 import com.kmp.written.ui.navigation.AppNavDestination
@@ -46,6 +49,12 @@ import com.kmp.written.ui.navigation.rememberAdaptiveSupportingPaneOverlayStrate
 import com.kmp.written.ui.navigation.rememberAppState
 import com.kmp.written.ui.navigation.supportingPaneMetaData
 import com.kmp.written.ui.components.modifiers.onKeyboardNavigation
+import com.kmp.written.ui.navigation.defaultBackTransition
+import com.kmp.written.ui.navigation.defaultForwardTransition
+import com.kmp.written.ui.navigation.defaultPredictiveBackTransition
+import com.kmp.written.ui.navigation.motion
+import com.kmp.written.ui.navigation.slideDown
+import com.kmp.written.ui.navigation.slideUp
 import com.kmp.written.ui.theme.AppTheme
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -93,85 +102,7 @@ fun App(
 
         val supportingPaneStrategy = rememberAdaptiveSupportingPaneOverlayStrategy<AppRoute>()
 
-        val entryProvider = entryProvider {
-            entry<Home> {
-                HomeScreen(
-                    onBookClick = { book ->
-                        appState.navigateTo(BookDetails(book.id))
-                    }
-                )
-            }
-
-            entry<Search> {
-                SearchScreen(
-                    onBookClick = { book ->
-                        appState.navigateTo(BookDetails(book.id))
-                    }
-                )
-            }
-
-            entry<Collections> {
-                CollectionsScreen(
-                    onBookClick = { book ->
-                        appState.navigateTo(BookDetails(book.id))
-                    },
-                    onCollectionClick = { collection ->
-                        appState.navigateTo(CollectionDetails(collection.id))
-                    }
-                )
-            }
-
-            entry<Favorites> {
-                FavoritesScreen(
-                    onBookClick = { book ->
-                        appState.navigateTo(BookDetails(book.id))
-                    }
-                )
-            }
-
-            entry<BookDetails> { route ->
-                BookDetailsScreen(
-                    bookId = route.bookId,
-                    onBackClick = { appState.navigateBack() },
-                    onNavigateToPlayer = { bookId, chapterId ->
-                        appState.navigateTo(Player(bookId, chapterId))
-                    }
-                )
-            }
-
-            entry<CollectionDetails> { route ->
-                CollectionDetailsScreen(
-                    collectionId = route.collectionId,
-                    onBackClick = { appState.navigateBack() },
-                    onBookClick = { book ->
-                        appState.navigateTo(BookDetails(book.id))
-                    },
-                    onNavigateToPlayer = { bookId, chapterId ->
-                        appState.navigateTo(Player(bookId, chapterId))
-                    }
-                )
-            }
-
-            entry<Player>(metadata = mainPaneMetaData()) { route ->
-                PlayerScreen(
-                    onOpenQueueClick = { appState.navigateTo(PlayerQueue(route.bookId)) },
-                    onOpenVoiceClick = { appState.navigateTo(VoiceSelection(route.bookId)) },
-                    onBackClick = { appState.navigateBack() }
-                )
-            }
-
-            entry<PlayerQueue>(metadata = supportingPaneMetaData()) {
-                PlayerQueueScreen(
-                    onCloseClick = { appState.navigateBack() }
-                )
-            }
-
-            entry<VoiceSelection>(metadata = supportingPaneMetaData()) {
-                VoiceSelectionScreen(
-                    onCloseClick = { appState.navigateBack() }
-                )
-            }
-        }
+        val motionScheme = MaterialTheme.motionScheme
 
         Row(
             modifier = Modifier
@@ -196,12 +127,105 @@ fun App(
             ) { padding ->
                 Column(modifier = Modifier.weight(1f).padding(padding)) {
                     Box(modifier = Modifier.weight(1f)) {
-                        NavDisplay(
-                            backStack = backStack,
-                            entryProvider = entryProvider,
-                            sceneStrategies = listOf(supportingPaneStrategy),
-                            onBack = appState::navigateBack
-                        )
+                        SharedTransitionLayout {
+                            val entryProvider = entryProvider {
+                                entry<Home> {
+                                    HomeScreen(
+                                        onBookClick = { book ->
+                                            appState.navigateTo(BookDetails(book.id))
+                                        },
+                                    )
+                                }
+
+                                entry<Search> {
+                                    SearchScreen(
+                                        onBookClick = { book ->
+                                            appState.navigateTo(BookDetails(book.id))
+                                        }
+                                    )
+                                }
+
+                                entry<Collections> {
+                                    CollectionsScreen(
+                                        onBookClick = { book ->
+                                            appState.navigateTo(BookDetails(book.id))
+                                        },
+                                        onCollectionClick = { collection ->
+                                            appState.navigateTo(CollectionDetails(collection.id))
+                                        }
+                                    )
+                                }
+
+                                entry<Favorites> {
+                                    FavoritesScreen(
+                                        onBookClick = { book ->
+                                            appState.navigateTo(BookDetails(book.id))
+                                        }
+                                    )
+                                }
+
+                                entry<BookDetails> { route ->
+                                    BookDetailsScreen(
+                                        bookId = route.bookId,
+                                        onBackClick = { appState.navigateBack() },
+                                        onNavigateToPlayer = { bookId, chapterId ->
+                                            appState.navigateTo(Player(bookId, chapterId))
+                                        },
+                                    )
+                                }
+
+                                entry<CollectionDetails> { route ->
+                                    CollectionDetailsScreen(
+                                        collectionId = route.collectionId,
+                                        onBackClick = { appState.navigateBack() },
+                                        onBookClick = { book ->
+                                            appState.navigateTo(BookDetails(book.id))
+                                        },
+                                        onNavigateToPlayer = { bookId, chapterId ->
+                                            appState.navigateTo(Player(bookId, chapterId))
+                                        }
+                                    )
+                                }
+
+                                entry<Player>(
+                                    metadata = metadata {
+                                        mainPaneMetaData()
+                                        motion(
+                                            forward = { slideUp(motionScheme) },
+                                            back = { slideDown(motionScheme) }
+                                        )
+                                    }
+                                ) { route ->
+                                    PlayerScreen(
+                                        onOpenQueueClick = { appState.navigateTo(PlayerQueue(route.bookId)) },
+                                        onOpenVoiceClick = { appState.navigateTo(VoiceSelection(route.bookId)) },
+                                        onBackClick = { appState.navigateBack() }
+                                    )
+                                }
+
+                                entry<PlayerQueue>(metadata = supportingPaneMetaData()) {
+                                    PlayerQueueScreen(
+                                        onCloseClick = { appState.navigateBack() }
+                                    )
+                                }
+
+                                entry<VoiceSelection>(metadata = supportingPaneMetaData()) {
+                                    VoiceSelectionScreen(
+                                        onCloseClick = { appState.navigateBack() }
+                                    )
+                                }
+                            }
+
+                            NavDisplay(
+                                backStack = backStack,
+                                transitionSpec = defaultForwardTransition(),
+                                popTransitionSpec = defaultBackTransition(),
+                                predictivePopTransitionSpec = defaultPredictiveBackTransition(),
+                                entryProvider = entryProvider,
+                                sceneStrategies = listOf(supportingPaneStrategy),
+                                onBack = appState::navigateBack
+                            )
+                        }
                     }
 
                     val playingChapter = playerUiState.playerState.currentChapter

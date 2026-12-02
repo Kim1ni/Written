@@ -53,6 +53,7 @@ import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Empty
 import com.kmp.written.ui.components.Loading
 import com.kmp.written.ui.components.models.PreviewUtil
+import com.kmp.written.ui.components.modifiers.fadingEdges
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -364,7 +365,9 @@ private fun CollectionBooksGrid(
             contentPadding = PaddingValues(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = modifier.onKeyboardScroll(lazyGridState, Orientation.Vertical)
+            modifier = modifier
+                .fadingEdges(lazyGridState, Orientation.Vertical)
+                .onKeyboardScroll(lazyGridState, Orientation.Vertical)
         ) {
             items(books) { book ->
                 BookGridCard(

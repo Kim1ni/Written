@@ -25,6 +25,7 @@ import com.kmp.written.ui.components.BookGridCard
 import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Empty
 import com.kmp.written.ui.components.models.PreviewUtil
+import com.kmp.written.ui.components.modifiers.fadingEdges
 import com.kmp.written.ui.features.home.HomeViewModel
 import com.kmp.written.ui.theme.AppTheme
 import org.koin.compose.viewmodel.koinViewModel
@@ -71,7 +72,7 @@ fun FavoritesScreenContent(
         ) {
             Text(
                 text = "Favorites",
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -86,6 +87,7 @@ fun FavoritesScreenContent(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
                     .fillMaxSize()
+                    .fadingEdges(lazyGridState, Orientation.Vertical)
                     .onKeyboardScroll(lazyGridState, Orientation.Vertical)
             ) {
                 items(favoriteBooks) { book ->
