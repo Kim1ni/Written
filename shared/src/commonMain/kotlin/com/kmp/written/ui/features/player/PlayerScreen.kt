@@ -136,8 +136,6 @@ fun PlayerScreen(
                         onSpeedClick = viewModel::toggleSpeed,
                         onVoiceClick = onOpenVoiceClick,
                         onQueueClick = onOpenQueueClick,
-                        onPreviousChapterClick = playerControlActions.onPrevious,
-                        onNextChapterClick = playerControlActions.onNext,
                         onBackClick = { isTextViewMode = false },
                         modifier = modifier.then(
                             if (uiState.isPlaying) Modifier.keepScreenOn()

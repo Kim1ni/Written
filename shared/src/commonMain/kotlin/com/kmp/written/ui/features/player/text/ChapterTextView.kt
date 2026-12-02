@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -18,7 +17,6 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,10 +36,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -96,6 +93,14 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private val ChromeHideDelay = 2600.milliseconds
 private val ColumnMaxWidth = 720.dp // reading column and bottom controls share this width
+private val HudElevation = 4.dp
+private val HudButtonHeight = ButtonDefaults.MediumContainerHeight
+
+private val TorchRoomDark = Color(0xFF050301)
+private val TorchHudSurface = Color(0xFF231F1A)
+private val TorchHudContent = Color(0xFFE8E0D5)
+private val TorchTabSurface = Color(0xFF3A3122)
+private val TorchTabContent = Color(0xFFE8D5A8)
 
 @Composable
 fun ChapterTextView(
@@ -105,8 +110,6 @@ fun ChapterTextView(
     onSpeedClick: () -> Unit,
     onVoiceClick: () -> Unit,
     onQueueClick: () -> Unit,
-    onPreviousChapterClick: () -> Unit,
-    onNextChapterClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -146,6 +149,10 @@ fun ChapterTextView(
 
     val isScrolling = detached && listState.isScrollInProgress
     val showChrome = !isPlaying || (isTouched && !isScrolling)
+    val chromeAlpha by animateFloatAsState(
+        targetValue = if (showChrome) 1f else 0f,
+        label = "chromeAlpha"
+    )
     val progressAlpha by animateFloatAsState(
         when {
             isPlaying && isScrolling -> 0f
@@ -171,6 +178,15 @@ fun ChapterTextView(
     val torch = rememberTorchState(isPlaying = isPlaying, isSeeking = playerState.isSeeking) {
         torchTargetY(listState, currentSentenceIndex, density)
     }
+
+    // Torch-reactive HUD palette: smoothly shifts from light theme to warm dark charcoal.
+    val roomMix = (torch.room * 0.9f).coerceIn(0f, 1f)
+    val hudSurfaceColor = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, TorchHudSurface, roomMix)
+    val hudContentColor = lerp(MaterialTheme.colorScheme.onSurface, TorchHudContent, roomMix)
+    val hudTimeColor = lerp(MaterialTheme.colorScheme.onSurfaceVariant, TorchHudContent.copy(alpha = 0.72f), roomMix)
+    val hudTrackColor = lerp(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f), Color.White.copy(alpha = 0.18f), torch.room)
+    val tabSurfaceColor = lerp(MaterialTheme.colorScheme.secondaryContainer, TorchTabSurface, roomMix)
+    val tabContentColor = lerp(MaterialTheme.colorScheme.onSecondaryContainer, TorchTabContent, roomMix)
 
     // ---- UI ----------------------------------------------------------------------------
     Box(
@@ -220,17 +236,44 @@ fun ChapterTextView(
             }
         }
 
-        // Scrim: text fades out before it reaches the progress bar and controls.
-        // It blends from the theme background (paused) to the room's darkness (playing).
         val background = MaterialTheme.colorScheme.background
+
+        // Top scrim: melts scrolling text cleanly behind the floating header.
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(96.dp)
+                .drawBehind {
+                    if (chromeAlpha > 0f) {
+                        val edge = lerp(background, TorchRoomDark, roomMix)
+                        drawRect(
+                            Brush.verticalGradient(
+                                0.0f to edge.copy(alpha = chromeAlpha),
+                                0.55f to edge.copy(alpha = 0.8f * chromeAlpha),
+                                1.0f to Color.Transparent,
+                            )
+                        )
+                    }
+                }
+        )
+
+        // Bottom scrim: fades text out BEFORE it crosses the progress bar and controls.
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(210.dp)
                 .drawBehind {
-                    val end = lerp(background, Color(0xFF050301), torch.room * 0.9f)
-                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, end)))
+                    val edge = lerp(background, TorchRoomDark, roomMix)
+                    drawRect(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.42f to edge.copy(alpha = 0.85f),
+                            0.72f to edge,
+                            1.0f to edge,
+                        )
+                    )
                 }
         )
 
@@ -244,6 +287,8 @@ fun ChapterTextView(
             TopBar(
                 chapterTitle = playerState.currentChapter?.title.orEmpty(),
                 chapterCount = "${currentChapterIndex + 1} / $totalChapters",
+                surfaceColor = hudSurfaceColor,
+                contentColor = hudContentColor,
                 onBackClick = onBackClick,
                 onQueueClick = onQueueClick,
             )
@@ -264,7 +309,13 @@ fun ChapterTextView(
             exit = fadeOut() + slideOutHorizontally(targetOffsetX = { -it }),
             modifier = Modifier.align(Alignment.CenterStart),
         ) {
-            ChapterEdgeTab(label = previousLabel, onLeftEdge = true, onClick = onPreviousChapterClick)
+            ChapterEdgeTab(
+                label = previousLabel,
+                onLeftEdge = true,
+                containerColor = tabSurfaceColor,
+                contentColor = tabContentColor,
+                onClick = playerControlActions.onPrevious,
+            )
         }
         AnimatedVisibility(
             visible = showChrome && currentChapterIndex < totalChapters - 1,
@@ -272,7 +323,13 @@ fun ChapterTextView(
             exit = fadeOut() + slideOutHorizontally(targetOffsetX = { it }),
             modifier = Modifier.align(Alignment.CenterEnd),
         ) {
-            ChapterEdgeTab(label = nextLabel, onLeftEdge = false, onClick = onNextChapterClick)
+            ChapterEdgeTab(
+                label = nextLabel,
+                onLeftEdge = false,
+                containerColor = tabSurfaceColor,
+                contentColor = tabContentColor,
+                onClick = playerControlActions.onNext,
+            )
         }
 
         // Shown only after the user scrolls away from the current sentence
@@ -287,12 +344,14 @@ fun ChapterTextView(
             Surface(
                 onClick = { detached = false },
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                color = hudSurfaceColor,
+                contentColor = hudContentColor,
+                shadowElevation = HudElevation,
+                modifier = Modifier.height(HudButtonHeight)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 ) {
                     val isAbove = currentDirection < 0
                     Icon(
@@ -322,6 +381,8 @@ fun ChapterTextView(
                 fraction = progressFraction,
                 elapsed = playerState.timeElapsed,
                 total = playerState.totalDuration,
+                trackColor = hudTrackColor,
+                timeColor = hudTimeColor,
                 modifier = Modifier.alpha(progressAlpha),
             )
             Spacer(Modifier.height(12.dp))
@@ -331,6 +392,8 @@ fun ChapterTextView(
                 isPlaying = isPlaying,
                 isSeeking = playerState.isSeeking,
                 showSecondary = showChrome, // voice + speed hide while playing
+                surfaceColor = hudSurfaceColor,
+                contentColor = hudContentColor,
                 onVoiceClick = onVoiceClick,
                 onSpeedClick = onSpeedClick,
                 onPlayPauseClick = {
@@ -411,6 +474,8 @@ private fun SentenceItem(
 private fun TopBar(
     chapterTitle: String,
     chapterCount: String,
+    surfaceColor: Color,
+    contentColor: Color,
     onBackClick: () -> Unit,
     onQueueClick: () -> Unit,
 ) {
@@ -418,47 +483,55 @@ private fun TopBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(
-            onClick = onBackClick,
-            colors = IconButtonDefaults.iconButtonColors(
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            )
-        ) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_arrow_back),
-                contentDescription = "Back"
-            )
-        }
         Surface(
-            color = Color.Transparent,
+            onClick = onBackClick,
+            shape = CircleShape,
+            shadowElevation = HudElevation,
+            color = surfaceColor,
+            contentColor = contentColor,
+            modifier = Modifier.size(HudButtonHeight)
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_arrow_back),
+                    contentDescription = "Back",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        Text(
+            text = chapterTitle.ifBlank { "Chapter" },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Medium,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 8.dp)
-        ) {
-            Text(
-                text = chapterTitle.ifBlank { "Chapter" },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-            )
-        }
+                .padding(horizontal = 16.dp)
+        )
+
         Surface(
             onClick = onQueueClick,
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
+            shape = RoundedCornerShape(50),
+            shadowElevation = HudElevation,
+            color = surfaceColor,
+            contentColor = contentColor,
+            modifier = Modifier.height(HudButtonHeight)
         ) {
-            Text(
-                text = chapterCount,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                Text(
+                    text = chapterCount,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
@@ -468,6 +541,8 @@ private fun TopBar(
 private fun ChapterEdgeTab(
     label: String,
     onLeftEdge: Boolean,
+    containerColor: Color,
+    contentColor: Color,
     onClick: () -> Unit,
 ) {
     val shape = if (onLeftEdge) {
@@ -475,25 +550,29 @@ private fun ChapterEdgeTab(
     } else {
         RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
     }
-    Box(
-        contentAlignment = Alignment.Center,
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+        shadowElevation = HudElevation,
         modifier = Modifier
             .width(36.dp)
             .heightIn(max = 220.dp)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable(onClick = onClick)
-            .padding(vertical = 20.dp)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.verticalText(clockwise = !onLeftEdge)
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(vertical = 20.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.verticalText(clockwise = !onLeftEdge)
+            )
+        }
     }
 }
 
@@ -502,22 +581,24 @@ private fun ProgressBlock(
     fraction: Float,
     elapsed: Duration,
     total: Duration,
+    trackColor: Color,
+    timeColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
         LinearProgressIndicator(
             progress = { fraction },
             color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            trackColor = trackColor,
             modifier = Modifier.fillMaxWidth(),
         )
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(elapsed.formatTime(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(elapsed.formatTime(), style = MaterialTheme.typography.labelSmall, color = timeColor)
             val remaining = (total - elapsed).coerceAtLeast(Duration.ZERO)
-            Text("-${remaining.formatTime()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("-${remaining.formatTime()}", style = MaterialTheme.typography.labelSmall, color = timeColor)
         }
     }
 }
@@ -529,26 +610,36 @@ private fun ControlsRow(
     isPlaying: Boolean,
     isSeeking: Boolean,
     showSecondary: Boolean,
+    surfaceColor: Color,
+    contentColor: Color,
     onVoiceClick: () -> Unit,
     onSpeedClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
 ) {
     val secondaryAlpha by animateFloatAsState(if (showSecondary) 1f else 0f, label = "secondaryAlpha")
+    // Only dim the solo play button when the rest of the chrome is hidden during playback.
+    val dim = if (isPlaying && !showSecondary) 0.75f else 1f
 
-    Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        AnimatedVisibility(visible = showSecondary, enter = fadeIn(), exit = fadeOut()) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        AnimatedVisibility(
+            visible = showSecondary,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(end = 136.dp) // keeps long voice names from colliding with the play pill
+        ) {
             Surface(
                 onClick = onVoiceClick,
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxHeight()
+                color = surfaceColor,
+                contentColor = contentColor,
+                shadowElevation = HudElevation,
+                modifier = Modifier.height(HudButtonHeight)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.ic_record_voice_order),
@@ -556,33 +647,39 @@ private fun ControlsRow(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(voiceName.ifBlank { "Voice" }, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = voiceName.ifBlank { "Voice" },
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
 
-        // Pushes the play pill to the right edge whether or not the voice chip is showing.
-        Spacer(Modifier.weight(1f))
-
-        // Play/pause stays put and visible; the pill background and speed label just fade.
+        // Play/pause stays put and visible; the outer pill background & shadow fade together.
         Surface(
             shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = secondaryAlpha),
-            modifier = Modifier.alpha(if (isPlaying) 0.75f else 1f)
+            color = surfaceColor.copy(alpha = secondaryAlpha * dim),
+            shadowElevation = (HudElevation.value * secondaryAlpha).dp,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .height(HudButtonHeight)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
                 Surface(
                     onClick = onPlayPauseClick,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(44.dp)
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = dim),
+                    contentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = dim),
+                    shadowElevation = (HudElevation.value * (1f - secondaryAlpha)).dp,
+                    modifier = Modifier.size(HudButtonHeight - 8.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                         if (isSeeking) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = dim),
                                 strokeWidth = 2.5.dp
                             )
                         } else {
@@ -599,8 +696,8 @@ private fun ControlsRow(
                     text = speedText,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
+                    color = contentColor.copy(alpha = secondaryAlpha * dim),
                     modifier = Modifier
-                        .alpha(secondaryAlpha)
                         .clip(RoundedCornerShape(999.dp))
                         .clickable(enabled = showSecondary, onClick = onSpeedClick)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
