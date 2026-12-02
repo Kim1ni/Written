@@ -3,6 +3,8 @@ package com.kmp.written.ui.features.book_details
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
@@ -32,17 +35,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonColors
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,7 +70,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kmp.written.domain.models.AuthorInfo
 import com.kmp.written.domain.models.BookInfo
@@ -70,10 +79,11 @@ import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.TagInfo
 import com.kmp.written.ui.components.BookImage
-import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Empty
 import com.kmp.written.ui.components.Loading
+import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.models.PreviewUtil
+import com.kmp.written.ui.components.modifiers.fadingEdges
 import com.kmp.written.ui.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -87,6 +97,7 @@ import written.shared.generated.resources.ic_edit
 import written.shared.generated.resources.ic_favorite_filled
 import written.shared.generated.resources.ic_favorite_outlined
 import written.shared.generated.resources.ic_more_vert
+import written.shared.generated.resources.ic_pause
 import written.shared.generated.resources.ic_person
 import written.shared.generated.resources.ic_play
 import written.shared.generated.resources.ic_tag
@@ -126,13 +137,7 @@ fun BookDetailsScreen(
             BookDetailsScreenContent(
                 uiState = uiState,
                 onBackClick = onBackClick,
-                onPlayClick = {
-                    val targetChapter = viewModel.listen()
-                    val book = uiState.book
-                    if (book != null && targetChapter != null) {
-                        onNavigateToPlayer(book.id, targetChapter.id)
-                    }
-                },
+                onPlayClick = { viewModel.onPlayClick(onNavigateToPlayer) },
                 onChapterClick = { chapter ->
                     val book = uiState.book
                     val playedChapterId = viewModel.playChapter(chapter)
@@ -310,14 +315,22 @@ fun BookDetailsScreenContent(
                 ) {
                     val isCompact = maxWidth < 900.dp
                     if (isCompact) {
+                        val lazyListState = rememberLazyListState()
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            state = lazyListState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .fadingEdges(
+                                    scrollableState = lazyListState,
+                                    orientation = Orientation.Vertical
+                                ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             contentPadding = PaddingValues(bottom = 32.dp)
                         ) {
                             item(key = "book_details", contentType = "book_details") {
                                 BookDetails(
                                     book = book,
+                                    isPlaying = uiState.isPlaying,
                                     onPlayClick = onPlayClick,
                                     onFavoriteToggle = onFavoriteToggle,
                                     onAddToCollectionClick = onAddToCollectionClick,
@@ -349,6 +362,7 @@ fun BookDetailsScreenContent(
                             ) {
                                 BookDetails(
                                     book = book,
+                                    isPlaying = uiState.isPlaying,
                                     onPlayClick = onPlayClick,
                                     onFavoriteToggle = onFavoriteToggle,
                                     onAddToCollectionClick = onAddToCollectionClick,
@@ -378,16 +392,18 @@ fun BookDetailsScreenContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BookDetails(
     book: BookInfo,
+    isPlaying: Boolean,
     onPlayClick: () -> Unit,
     onFavoriteToggle: () -> Unit,
     onAddToCollectionClick: () -> Unit,
     onManageTagsClick: () -> Unit,
     onManageAuthorsClick: () -> Unit,
-    onEditBookClick: () -> Unit = {},
-    onDeleteBookClick: () -> Unit = {},
+    onEditBookClick: () -> Unit,
+    onDeleteBookClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -409,7 +425,7 @@ fun BookDetails(
             coverPath = book.coverFilePath,
             contentDescription = book.title,
             modifier = Modifier
-                .size(width = 200.dp, height = 260.dp)
+                .size(width = 160.dp, height = 260.dp)
                 .clip(RoundedCornerShape(16.dp))
         )
 
@@ -463,157 +479,234 @@ fun BookDetails(
 
         val lastPlayed = book.lastPlayedChapter
         val buttonText = if (lastPlayed != null && lastPlayed.title.isNotBlank()) {
-            "Continue: ${lastPlayed.title}"
+            "Continue"
         } else {
-            "Listen"
+            "Play All"
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        val playInteractionSource = remember { MutableInteractionSource() }
+        val favoriteInteractionSource = remember { MutableInteractionSource() }
+        val moreInteractionSource = remember { MutableInteractionSource() }
+
+        var showAddMenu by remember { mutableStateOf(false) }
+
+        ButtonGroup(
+            overflowIndicator = {},
             modifier = Modifier.focusGroup()
         ) {
-            Button(
-                onClick = onPlayClick,
-                shape = RoundedCornerShape(100.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
-                modifier = Modifier.focusRequester(focusRequester)
-            ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_play),
-                    contentDescription = "Play",
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = buttonText,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.MiddleEllipsis,
-                    modifier = Modifier.width(96.dp)
-                )
-            }
-
-            IconButton(
-                onClick = onFavoriteToggle,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .size(48.dp)
-            ) {
-                Icon(
-                    painter = painterResource(
-                        if (book.isFavorite) Res.drawable.ic_favorite_filled else Res.drawable.ic_favorite_outlined
-                    ),
-                    contentDescription = "Favorite",
-                    tint = if (book.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Box {
-                var showAddMenu by remember { mutableStateOf(false) }
-
-                IconButton(
-                    onClick = { showAddMenu = true },
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .size(48.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_more_vert),
-                        contentDescription = "More options",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                DropdownMenu(
-                    expanded = showAddMenu,
-                    onDismissRequest = { showAddMenu = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Add to Playlist") },
-                        onClick = {
-                            showAddMenu = false
-                            onAddToCollectionClick()
-                        },
-                        leadingIcon = {
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = isPlaying,
+                        onCheckedChange = { onPlayClick() },
+                        colors = ToggleButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                        shapes = ToggleButtonShapes(
+                            shape = RoundedCornerShape(50),
+                            pressedShape = RoundedCornerShape(15),
+                            checkedShape = RoundedCornerShape(30),
+                        ),
+                        modifier = Modifier
+                            .height(56.dp)
+                            .animateWidth(interactionSource = playInteractionSource)
+                            .focusRequester(focusRequester),
+                        interactionSource = playInteractionSource,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        ) {
                             Icon(
-                                painter = painterResource(Res.drawable.ic_add),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                painter = painterResource(
+                                    if (isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
+                                ),
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                modifier = Modifier.size(24.dp)
                             )
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Manage Tags") },
-                        onClick = {
-                            showAddMenu = false
-                            onManageTagsClick()
-                        },
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(Res.drawable.ic_tag),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Manage Authors") },
-                        onClick = {
-                            showAddMenu = false
-                            onManageAuthorsClick()
-                        },
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(Res.drawable.ic_person),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Edit Book") },
-                        onClick = {
-                            showAddMenu = false
-                            onEditBookClick()
-                        },
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(Res.drawable.ic_edit),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = {
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Delete Book",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        onClick = {
-                            showAddMenu = false
-                            onDeleteBookClick()
-                        },
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(Res.drawable.ic_delete_outline),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
+                                text = if (isPlaying) "Pause" else buttonText,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
                             )
                         }
-                    )
-                }
-            }
+                    }
+                },
+                menuContent = { },
+            )
+
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = book.isFavorite,
+                        onCheckedChange = { onFavoriteToggle() },
+                        colors = ToggleButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            checkedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        ),
+                        shapes = ToggleButtonShapes(
+                            shape = RoundedCornerShape(50),
+                            pressedShape = RoundedCornerShape(12),
+                            checkedShape = RoundedCornerShape(38),
+                        ),
+                        modifier = Modifier
+                            .size(56.dp)
+                            .animateWidth(interactionSource = favoriteInteractionSource),
+                        interactionSource = favoriteInteractionSource,
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (book.isFavorite) Res.drawable.ic_favorite_filled else Res.drawable.ic_favorite_outlined
+                            ),
+                            contentDescription = "Favorite",
+                        )
+                    }
+                },
+                menuContent = { },
+            )
+
+            customItem(
+                buttonGroupContent = {
+                    Box {
+                        ToggleButton(
+                            checked = showAddMenu,
+                            onCheckedChange = { showAddMenu = !showAddMenu },
+                            colors = ToggleButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                checkedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                checkedContentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            shapes = ToggleButtonShapes(
+                                shape = RoundedCornerShape(100.dp),
+                                pressedShape = RoundedCornerShape(20.dp),
+                                checkedShape = RoundedCornerShape(100.dp),
+                            ),
+                            modifier = Modifier
+                                .size(56.dp)
+                                .animateWidth(interactionSource = moreInteractionSource),
+                            interactionSource = moreInteractionSource,
+                        ) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_more_vert),
+                                contentDescription = "More options",
+                            )
+                        }
+
+                        DropdownMenuPopup(
+                            expanded = showAddMenu,
+                            onDismissRequest = { showAddMenu = false },
+                        ) {
+                            DropdownMenuGroup(
+                                shapes = MenuDefaults.groupShape(0, 2)
+                            ) {
+                                DropdownMenuItem(
+                                    onClick = {
+                                        showAddMenu = false
+                                        onAddToCollectionClick()
+                                    },
+                                    text = { Text("Add to Playlist") },
+                                    shape = MenuDefaults.itemShape(0, 3).shape,
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_add),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    onClick = {
+                                        showAddMenu = false
+                                        onManageTagsClick()
+                                    },
+                                    text = { Text("Manage Tags") },
+                                    shape = MenuDefaults.itemShape(1, 3).shape,
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_tag),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    onClick = {
+                                        showAddMenu = false
+                                        onManageAuthorsClick()
+                                    },
+                                    text = { Text("Manage Authors") },
+                                    shape = MenuDefaults.itemShape(2, 3).shape,
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_person),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(MenuDefaults.GroupSpacing))
+
+                            DropdownMenuGroup(
+                                shapes = MenuDefaults.groupShape(1, 2)
+                            ) {
+                                DropdownMenuItem(
+                                    onClick = {
+                                        showAddMenu = false
+                                        onEditBookClick()
+                                    },
+                                    text = { Text("Edit Book") },
+                                    shape = MenuDefaults.itemShape(0, 2).shape,
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_edit),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    onClick = {
+                                        showAddMenu = false
+                                        onDeleteBookClick()
+                                    },
+                                    text = {
+                                        Text(
+                                            text = "Delete Book",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    shape = MenuDefaults.itemShape(1, 2).shape,
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_delete_outline),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                },
+                menuContent = { },
+            )
         }
     }
 }

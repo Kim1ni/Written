@@ -32,6 +32,7 @@ data class BookDetailsUiState(
     val userCollections: List<CollectionInfo> = emptyList(),
     val allAuthors: List<AuthorInfo> = emptyList(),
     val allTags: List<TagInfo> = emptyList(),
+    val isPlaying: Boolean = false,
     val showAddToCollectionDialog: Boolean = false,
     val showManageTagsDialog: Boolean = false,
     val showManageAuthorsDialog: Boolean = false,
@@ -50,7 +51,7 @@ class BookDetailsViewModel(
     private val collectionRepository: CollectionRepository,
     private val authorRepository: AuthorRepository,
     private val tagRepository: TagRepository,
-    private val chapterPlayer: ChapterPlayer
+    val chapterPlayer: ChapterPlayer
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BookDetailsUiState(isLoading = true))
@@ -84,15 +85,20 @@ class BookDetailsViewModel(
             combine(
                 bookRepository.book(bookId),
                 chapterRepository.chaptersInBook(bookId),
-                collectionRepository.collections()
-            ) { book, chapters, collections ->
-                Triple(book, chapters, collections)
-            }.collect { (book, chapters, collections) ->
+                collectionRepository.collections(),
+                chapterPlayer.playerState
+            ) { book, chapters, collections, playerState ->
+                val isPlayingThisBook = playerState.isPlaying &&
+                        chapters.any { it.id == playerState.currentChapter?.uid }
+                Triple(book, chapters, collections) to isPlayingThisBook
+            }.collect { (triple, isPlaying) ->
+                val (book, chapters, collections) = triple
                 _uiState.update { current ->
                     current.copy(
                         book = book,
                         chapters = chapters,
                         userCollections = collections,
+                        isPlaying = isPlaying,
                         isLoading = false
                     )
                 }
@@ -230,6 +236,23 @@ class BookDetailsViewModel(
         val targetPlayerChapter = PlayerChapter(currentBook, targetChapter)
         chapterPlayer.play(targetPlayerChapter)
         return targetChapter
+    }
+
+    fun onPlayClick(onNavigateToPlayer: (BookInfoId, ChapterInfoId) -> Unit) {
+        val currentBook = uiState.value.book ?: return
+        val currentChapter = chapterPlayer.playerState.value.currentChapter
+        val isCurrentlyPlayingThisBook = uiState.value.isPlaying
+
+        if (isCurrentlyPlayingThisBook) {
+            chapterPlayer.pause()
+        } else if (currentChapter != null && uiState.value.chapters.any { it.id == currentChapter.uid }) {
+            chapterPlayer.play()
+        } else {
+            val targetChapter = listen()
+            if (targetChapter != null) {
+                onNavigateToPlayer(currentBook.id, targetChapter.id)
+            }
+        }
     }
 
     fun playChapter(chapter: ChapterInfo): ChapterInfoId? {
