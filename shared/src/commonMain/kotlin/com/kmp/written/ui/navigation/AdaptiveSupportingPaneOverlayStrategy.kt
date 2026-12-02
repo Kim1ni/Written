@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.scene.OverlayScene
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
@@ -35,11 +36,12 @@ class AdaptiveSupportingPaneOverlayStrategy<T : Any>(
         val lastEntry = entries.lastOrNull() ?: return null
         if (lastEntry.metadata[IS_SUPPORTING_PANE] != true) return null
 
-        val mainEntry = entries.lastOrNull { it.metadata[IS_MAIN_PANE] == true } ?: return null
+        // Find the most recent entry in the backstack that is NOT a supporting pane to act as main content
+        val mainEntry = entries.lastOrNull { it.metadata[IS_SUPPORTING_PANE] != true } ?: return null
 
         return if (isExpanded) {
             TwoPaneScene(
-                key = lastEntry.contentKey,
+                key = mainEntry.contentKey,
                 previousEntries = entries.dropLast(1),
                 mainEntry = mainEntry,
                 supportingEntry = lastEntry
@@ -48,7 +50,7 @@ class AdaptiveSupportingPaneOverlayStrategy<T : Any>(
             BottomSheetOverlayScene(
                 key = lastEntry.contentKey,
                 previousEntries = entries.dropLast(1),
-                mainEntry = mainEntry,
+                overlaidEntries = entries.dropLast(1),
                 supportingEntry = lastEntry,
                 onDismiss = onBack
             )
@@ -56,7 +58,7 @@ class AdaptiveSupportingPaneOverlayStrategy<T : Any>(
     }
 }
 
-private data class TwoPaneScene<T : Any>(
+private class TwoPaneScene<T : Any>(
     override val key: Any,
     override val previousEntries: List<NavEntry<T>>,
     private val mainEntry: NavEntry<T>,
@@ -96,34 +98,76 @@ private data class TwoPaneScene<T : Any>(
                 }
             }
         }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is TwoPaneScene<*>) return false
+
+        if (key != other.key) return false
+        if (previousEntries != other.previousEntries) return false
+        if (mainEntry != other.mainEntry) return false
+        return supportingEntry == other.supportingEntry
+    }
+
+    override fun hashCode(): Int {
+        var result = key.hashCode()
+        result = (31 * result) + previousEntries.hashCode()
+        result = (31 * result) + mainEntry.hashCode()
+        result = (31 * result) + supportingEntry.hashCode()
+        return result
+    }
+
+    override fun toString(): String {
+        return "TwoPaneScene(key=$key, mainEntry=$mainEntry, supportingEntry=$supportingEntry)"
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-private data class BottomSheetOverlayScene<T : Any>(
+private class BottomSheetOverlayScene<T : Any>(
     override val key: Any,
     override val previousEntries: List<NavEntry<T>>,
-    private val mainEntry: NavEntry<T>,
+    override val overlaidEntries: List<NavEntry<T>>,
     private val supportingEntry: NavEntry<T>,
     private val onDismiss: () -> Unit
-) : Scene<T> {
+) : OverlayScene<T> {
+
     override val entries: List<NavEntry<T>>
-        get() = listOf(mainEntry, supportingEntry)
+        get() = listOf(supportingEntry)
 
     override val content: @Composable () -> Unit
         get() = {
-            Box(modifier = Modifier.fillMaxSize()) {
-                mainEntry.Content()
-                ModalBottomSheet(
-                    onDismissRequest = onDismiss,
-                    modifier = Modifier.widthIn(
-                        min = 300.dp,
-                        max = 640.dp
-                    )
-                ) {
-                    supportingEntry.Content()
-                }
+            ModalBottomSheet(
+                onDismissRequest = onDismiss,
+                modifier = Modifier.widthIn(
+                    min = 300.dp,
+                    max = 640.dp
+                )
+            ) {
+                supportingEntry.Content()
             }
         }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is BottomSheetOverlayScene<*>) return false
+
+        if (key != other.key) return false
+        if (previousEntries != other.previousEntries) return false
+        if (overlaidEntries != other.overlaidEntries) return false
+        return supportingEntry == other.supportingEntry
+    }
+
+    override fun hashCode(): Int {
+        var result = key.hashCode()
+        result = (31 * result) + previousEntries.hashCode()
+        result = (31 * result) + overlaidEntries.hashCode()
+        result = (31 * result) + supportingEntry.hashCode()
+        return result
+    }
+
+    override fun toString(): String {
+        return "BottomSheetOverlayScene(key=$key, supportingEntry=$supportingEntry)"
+    }
 }
 
 @Composable
