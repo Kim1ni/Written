@@ -34,20 +34,7 @@ fun SearchFilterItem(
     filter: SearchFilter,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isSelected: Boolean = false
 ) {
-    val containerColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    }
-
-    val contentColor = if (isSelected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-
     Column(
         modifier = modifier
             .width(80.dp)
@@ -61,13 +48,13 @@ fun SearchFilterItem(
             modifier = Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(containerColor),
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 painter = painterResource(filter.icon),
                 contentDescription = filter.label,
-                tint = contentColor,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -95,7 +82,6 @@ private fun SearchFilterItemAuthorPreview() {
             SearchFilterItem(
                 filter = PreviewUtil.sampleAuthorFilter,
                 onClick = {},
-                isSelected = false
             )
         }
     }
@@ -109,7 +95,6 @@ private fun SearchFilterItemTagPreview() {
             SearchFilterItem(
                 filter = PreviewUtil.sampleTagFilter,
                 onClick = {},
-                isSelected = true
             )
         }
     }

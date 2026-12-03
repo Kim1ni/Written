@@ -1,10 +1,10 @@
 package com.kmp.written.ui.features.player.text
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -20,15 +20,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
@@ -76,7 +80,12 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.kmp.written.domain.player.models.ChapterPlayerState
-import com.kmp.written.ui.components.modifiers.*
+import com.kmp.written.ui.components.modifiers.fadingEdges
+import com.kmp.written.ui.components.modifiers.onKeyboardPlayback
+import com.kmp.written.ui.components.modifiers.onKeyboardScroll
+import com.kmp.written.ui.components.modifiers.rememberTorchState
+import com.kmp.written.ui.components.modifiers.torchLight
+import com.kmp.written.ui.components.modifiers.verticalText
 import com.kmp.written.ui.features.player.PlayerControlActions
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
@@ -166,7 +175,7 @@ fun ChapterTextView(
     LaunchedEffect(currentSentenceIndex, detached) {
         if (!detached && currentSentenceIndex in sentences.indices) {
             val offsetPx = with(density) { -160.dp.roundToPx() }
-            listState.animateScrollToItem(currentSentenceIndex, scrollOffset = offsetPx)
+            listState.animateScrollToItemExpressive(currentSentenceIndex, offsetPx)
         }
     }
 
@@ -282,7 +291,9 @@ fun ChapterTextView(
             visible = showChrome,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.statusBars),
         ) {
             TopBar(
                 chapterTitle = playerState.currentChapter?.title.orEmpty(),
@@ -374,6 +385,7 @@ fun ChapterTextView(
             modifier = Modifier
                 .widthIn(max = ColumnMaxWidth)
                 .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 16.dp, vertical = 16.dp)
                 .align(Alignment.BottomCenter)
         ) {
@@ -416,27 +428,44 @@ private fun SentenceItem(
     // When paused every sentence looks the same. When playing, the current one stands out.
     val emphasized = isPlaying && isCurrent
     val dimmed = isPlaying && !isCurrent
+    val motionScheme = MaterialTheme.motionScheme
 
-    val alpha by animateFloatAsState(
-        targetValue = if (dimmed) (if (isPast) 0.45f else 0.85f) else 1f,
-        animationSpec = tween(350, easing = FastOutSlowInEasing),
+    val dimmingTransition = updateTransition(
+        targetState = dimmed,
+        label = "dimmingTransition"
+    )
+
+    val dimmedAlphaTarget = if (isPast) 0.45f else 0.85f
+
+    /**
+     * Attributes of an item in the sentence list
+     */
+    val alpha by dimmingTransition.animateFloat(
+        transitionSpec = { motionScheme.defaultEffectsSpec() },
         label = "sentenceAlpha"
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (dimmed) 0.82f else 1f,
-        animationSpec = tween(350, easing = FastOutSlowInEasing),
+    ) { isDimmed ->
+        if (isDimmed) dimmedAlphaTarget else 1f
+    }
+    val scale by dimmingTransition.animateFloat(
+        transitionSpec = { motionScheme.defaultSpatialSpec() },
         label = "sentenceScale"
-    )
-    val color by animateColorAsState(
-        targetValue = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
-        animationSpec = tween(350, easing = FastOutSlowInEasing),
+    ) { isDimmed ->
+        if (isDimmed) 0.92f else 1f
+    }
+    val color by dimmingTransition.animateColor(
+        transitionSpec = { motionScheme.defaultEffectsSpec() },
         label = "sentenceColor"
-    )
+    ) { isDimmed ->
+        if (isDimmed) MaterialTheme.colorScheme.onSurfaceVariant
+        else MaterialTheme.colorScheme.onBackground
+    }
 
-    // Paused: a slim strip in the left gutter marks the current sentence.
+    /**
+     * Paused: A slim strip in the left gutter marking the current sentence
+     */
     val markerAlpha by animateFloatAsState(
         targetValue = if (!isPlaying && isCurrent) 1f else 0f,
-        animationSpec = tween(250),
+        animationSpec = motionScheme.fastEffectsSpec(),
         label = "sentenceMarker"
     )
     val markerColor = MaterialTheme.colorScheme.primary

@@ -26,6 +26,7 @@ import io.github.yuroyami.kitepdf.core.KiteOutlineItem
 import io.github.yuroyami.kitepdf.epub.EpubDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.String
 import kotlin.time.Duration
 import kotlin.time.measureTimedValue
 

@@ -36,6 +36,10 @@ import written.shared.generated.resources.ic_pause
 import written.shared.generated.resources.ic_play
 import written.shared.generated.resources.ic_replay_30
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+
 @Composable
 fun BottomPlayerBar(
     chapter: PlayerChapter,
@@ -45,6 +49,8 @@ fun BottomPlayerBar(
     onRewindClick: () -> Unit,
     onBarClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onCoverClick: (() -> Unit)? = null,
+    windowInsets: WindowInsets = WindowInsets(0),
     onNextClick: (() -> Unit)? = null
 ) {
     val playerControlActions = remember(onPlayPauseClick, onRewindClick, onNextClick) {
@@ -68,6 +74,7 @@ fun BottomPlayerBar(
         shadowElevation = 8.dp,
         modifier = modifier
             .fillMaxWidth()
+            .windowInsetsPadding(windowInsets)
             .onKeyboardPlayback(isPlaying, playerControlActions)
     ) {
         Row(
@@ -82,6 +89,11 @@ fun BottomPlayerBar(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(8.dp))
+                    .then(
+                        if (onCoverClick != null) {
+                            Modifier.clickable(onClick = onCoverClick)
+                        } else Modifier
+                    )
             )
 
             Spacer(modifier = Modifier.width(12.dp))

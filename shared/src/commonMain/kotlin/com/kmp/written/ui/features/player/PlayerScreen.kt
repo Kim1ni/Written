@@ -27,13 +27,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -93,6 +96,7 @@ fun PlayerScreen(
     onBackClick: () -> Unit,
     onOpenQueueClick: () -> Unit,
     onOpenVoiceClick: () -> Unit,
+    onCoverClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = koinViewModel()
 ) {
@@ -154,6 +158,7 @@ fun PlayerScreen(
                         onOpenQueueClick = onOpenQueueClick,
                         onOpenVoiceClick = onOpenVoiceClick,
                         onOpenTextViewClick = { isTextViewMode = true },
+                        onCoverClick = onCoverClick,
                         onBackClick = onBackClick,
                         modifier = modifier
                     )
@@ -201,6 +206,7 @@ fun VoiceSelectionScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreenContent(
     uiState: PlayerUiState,
@@ -209,6 +215,7 @@ fun PlayerScreenContent(
     onOpenQueueClick: () -> Unit,
     onOpenVoiceClick: () -> Unit,
     onOpenTextViewClick: () -> Unit,
+    onCoverClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -224,75 +231,76 @@ fun PlayerScreenContent(
     val chapter = uiState.playingChapter!!
     val chapterIsBookmarked = uiState.chapter?.isBookmarked
 
-    Surface(
-        color = MaterialTheme.colorScheme.background,
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Now playing",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_arrow_back),
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                },
+                actions = {
+                    Box {
+                        var showMenu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_more_vert),
+                                contentDescription = "More Options",
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            offset = DpOffset(0.dp, 8.dp)
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (chapterIsBookmarked == true) "Remove Bookmark" else "Bookmark Chapter"
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onBookmarkToggle()
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(
+                                            if (chapterIsBookmarked == true) Res.drawable.ic_bookmark_filled
+                                            else Res.drawable.ic_bookmark_outlined
+                                        ),
+                                        contentDescription = null
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background,
         modifier = modifier
             .fillMaxSize()
             .focusRequester(focusRequester)
             .onKeyboardPlayback(uiState.isPlaying, playerControlActions)
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            // Top App Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .focusGroup(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_arrow_back),
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-
-                Text(
-                    text = "Now playing",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-
-                Box {
-                    var showMenu by remember { mutableStateOf(false) }
-                    IconButton(onClick = { showMenu = true }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_more_vert),
-                            contentDescription = "More Options",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false },
-                        offset = DpOffset(0.dp, 8.dp)
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (chapterIsBookmarked == true) "Remove Bookmark" else "Bookmark Chapter"
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onBookmarkToggle()
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(
-                                        if (chapterIsBookmarked == true) Res.drawable.ic_bookmark_filled
-                                        else Res.drawable.ic_bookmark_outlined
-                                    ),
-                                    contentDescription = null
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
             Spacer(modifier = Modifier.weight(0.5f))
 
             Column(
@@ -310,6 +318,7 @@ fun PlayerScreenContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
+                        onClick = onCoverClick,
                         shape = RoundedCornerShape(16.dp),
                         shadowElevation = 8.dp,
                         modifier = Modifier
@@ -664,6 +673,7 @@ private fun PlayerScreenContentPreview() {
             onOpenQueueClick = {},
             onOpenVoiceClick = {},
             onOpenTextViewClick = {},
+            onCoverClick = {},
         )
     }
 }

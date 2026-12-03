@@ -3,6 +3,7 @@ package com.kmp.written.ui.features.player.voice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,15 +19,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.kmp.written.ui.components.modifiers.fadingEdges
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,6 +41,7 @@ import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_close
 import written.shared.generated.resources.ic_done
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoiceSelectionPaneContent(
     voices: List<VoiceInfo>,
@@ -46,58 +52,64 @@ fun VoiceSelectionPaneContent(
     onCloseClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Select Voice",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                actions = {
+                    IconButton(onClick = onCloseClick) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_close),
+                            contentDescription = "Close",
+                        )
+                    }
+                }
+            )
+        },
+        containerColor = Color.Transparent,
+        modifier = modifier.fillMaxSize()
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 24.dp)
         ) {
-            Text(
-                text = "Select Voice",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-
-            IconButton(onClick = onCloseClick) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_close),
-                    contentDescription = "Close",
+            if (voices.isEmpty()) {
+                Text(
+                    text = "No voices available",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(vertical = 16.dp)
                 )
-            }
-        }
-
-        if (voices.isEmpty()) {
-            Text(
-                text = "No voices available",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(vertical = 16.dp)
-            )
-        } else {
-            val listState = rememberLazyListState()
-            LazyColumn(
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .fadingEdges(
-                        scrollableState = listState,
-                        orientation = Orientation.Vertical
-                    )
-            ) {
-                items(voices, key = { it.id.value }) { voice ->
-                    val isSelected = selectedVoice?.id == voice.id
-                    VoiceItemRow(
-                        voice = voice,
-                        isSelected = isSelected,
-                        onVoiceSelect = { onVoiceSelect(voice) },
-                        onVoiceDownload = { onVoiceDownload(voice) },
-                        onCancelDownload = { onCancelDownload(voice) }
-                    )
+            } else {
+                val listState = rememberLazyListState()
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .fadingEdges(
+                            scrollableState = listState,
+                            orientation = Orientation.Vertical
+                        )
+                ) {
+                    items(voices, key = { it.id.value }) { voice ->
+                        val isSelected = selectedVoice?.id == voice.id
+                        VoiceItemRow(
+                            voice = voice,
+                            isSelected = isSelected,
+                            onVoiceSelect = { onVoiceSelect(voice) },
+                            onVoiceDownload = { onVoiceDownload(voice) },
+                            onCancelDownload = { onCancelDownload(voice) }
+                        )
+                    }
                 }
             }
         }

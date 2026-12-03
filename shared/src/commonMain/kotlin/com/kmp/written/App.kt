@@ -4,7 +4,11 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -123,7 +127,8 @@ fun App(
 
             Scaffold(
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0)
             ) { padding ->
                 Column(modifier = Modifier.weight(1f).padding(padding)) {
                     Box(modifier = Modifier.weight(1f)) {
@@ -199,6 +204,7 @@ fun App(
                                     PlayerScreen(
                                         onOpenQueueClick = { appState.navigateTo(PlayerQueue(route.bookId)) },
                                         onOpenVoiceClick = { appState.navigateTo(VoiceSelection(route.bookId)) },
+                                        onCoverClick = { appState.navigateTo(BookDetails(route.bookId)) },
                                         onBackClick = { appState.navigateBack() }
                                     )
                                 }
@@ -229,6 +235,7 @@ fun App(
                     }
 
                     val playingChapter = playerUiState.playerState.currentChapter
+                    val isShowingBottomNav = !appState.isShowingRail && isMainTab
 
                     if (appState.canShowMiniPlayerBar && playingChapter != null) {
                         BottomPlayerBar(
@@ -239,11 +246,19 @@ fun App(
                             onRewindClick = { playerViewModel.rewind10s() },
                             onBarClick = {
                                 appState.navigateTo(Player(playingChapter.bookId, playingChapter.uid))
+                            },
+                            onCoverClick = {
+                                appState.navigateTo(BookDetails(playingChapter.bookId))
+                            },
+                            windowInsets = if (!isShowingBottomNav) {
+                                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+                            } else {
+                                WindowInsets(0)
                             }
                         )
                     }
 
-                    if (!appState.isShowingRail && isMainTab) {
+                    if (isShowingBottomNav) {
                         AppBottomNavigationBar(
                             currentDestination = currentDestination,
                             onNavigateTo = { destination ->

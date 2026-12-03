@@ -31,6 +31,10 @@ import kotlin.random.Random
 /**
  * Everything the draw phase needs. All three values are Compose state, so reading them
  * inside drawWithContent invalidates DRAW only. No recomposition, 60 fps cheap.
+ *
+ * @property room How dark the room is
+ * @property lum The bulb's brightness/stability
+ * @property torchY Smoothed Y coordinate of the lamp in viewport pixels
  */
 @Stable
 class TorchState {
@@ -60,7 +64,7 @@ class TorchState {
 fun rememberTorchState(
     isPlaying: Boolean,
     isSeeking: Boolean,
-    rampMillis: Float = 700f,
+    rampMillis: Float = 350f,
     targetY: () -> Float,
 ): TorchState {
     val state = remember { TorchState() }
@@ -141,7 +145,13 @@ fun Modifier.torchLight(
     val ry = 320.dp.toPx() * (0.85f + 0.15f * lum)
 
     // Layer 1: elliptical pool of light, falling off with distance.
-    withTransform({ scale(scaleX = 1f, scaleY = ry / rx, pivot = origin) }) {
+    withTransform({
+        scale(
+            scaleX = 1f,
+            scaleY = ry / rx,
+            pivot = origin
+        )
+    }) {
         drawRect(
             brush = Brush.radialGradient(
                 0f to Color.Transparent,
