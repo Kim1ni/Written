@@ -29,10 +29,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -78,6 +78,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_add
+import written.shared.generated.resources.ic_close
 import written.shared.generated.resources.ic_done
 
 @Composable
@@ -262,6 +263,18 @@ fun HomeScreenContent(
                         )
                         .focusGroup()
                 ) {
+                    uiState.selectedTag?.let { tag ->
+                        stickyHeader {
+                            IconButton(
+                                onClick = { onTagSelect(tag) }
+                            ) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_close),
+                                    contentDescription = "Unselect tag"
+                                )
+                            }
+                        }
+                    }
                     items(
                         items = uiState.tags,
                         key = { it.id.value }
@@ -323,10 +336,12 @@ fun HomeScreenContent(
                         .focusRequester(focusRequester)
                         .onKeyboardScroll(lazyGridState, Orientation.Vertical)
                 ) {
-                    recentReads(
-                        recentBooks = uiState.recentBooks,
-                        onBookClick = onBookClick
-                    )
+                    if (uiState.selectedTag == null) {
+                        recentReads(
+                            recentBooks = uiState.recentBooks,
+                            onBookClick = onBookClick
+                        )
+                    }
 
                     bookItems(
                         books = uiState.books,
@@ -440,7 +455,6 @@ fun LazyGridScope.bookItems(
         Text(
             text = "Your other books",
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
         )
     }
 
