@@ -9,10 +9,14 @@ import ai.koog.agents.features.eventHandler.feature.handleEvents
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
+import ai.koog.prompt.message.MessagePart
+import ai.koog.prompt.streaming.StreamFrame
 import co.touchlab.kermit.Logger
 import com.kmp.written.data.metadata.renderCoverPng
 import com.kmp.written.domain.metadata.BookMetadata
 import com.kmp.written.domain.metadata.BookMetadataReader
+import com.kmp.written.domain.metadata.CuratorMetadataExtractionProgress
+import com.kmp.written.domain.metadata.MetadataExtractionProgress
 import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.ChapterInfo
 import com.kmp.written.domain.models.ChapterInfoId
@@ -28,6 +32,9 @@ import io.github.vinceglb.filekit.filesDir
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.resolve
 import io.github.vinceglb.filekit.write
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,10 +59,13 @@ class AudiobookCuratorReader(
     private val authorRepository: AuthorRepository,
     private val tagRepository: TagRepository,
     /** Steps are unbounded; wall-clock time is not. A hung import must end. */
-    private val timeout: Duration = 60.minutes,
+    private val timeout: Duration = 10.minutes,
 ) : BookMetadataReader {
 
     private val logger = Logger.withTag("AudiobookCuratorReader")
+
+    private val _progress = MutableSharedFlow<MetadataExtractionProgress>(extraBufferCapacity = 64)
+    override val progress: Flow<MetadataExtractionProgress> = _progress.asSharedFlow()
 
     private class Slot(val path: String, val session: DocumentSession, val curation: Curation)
 
@@ -161,6 +171,8 @@ class AudiobookCuratorReader(
         ) {
             handleEvents {
                 var step = 0
+                val currentReasoning = StringBuilder()
+
                 onNodeExecutionStarting { ctx ->
                     step++
                     logger.d { "[Step $step] Node -> ${ctx.node.name}" }
@@ -170,9 +182,37 @@ class AudiobookCuratorReader(
                 }
                 onLLMCallCompleted { ctx ->
                     logger.i { "[Step $step] LLM response -> ${ctx.response}" }
+                    val assistant = ctx.response
+                    if (assistant != null) {
+                        val reasoningSummary = assistant.parts
+                            .filterIsInstance<MessagePart.Reasoning>()
+                            .flatMap { it.summary ?: it.content }
+                            .joinToString(" ")
+                            .trim()
+                            .takeIf { it.isNotBlank() }
+
+                        val assistantText = assistant.parts
+                            .filterIsInstance<MessagePart.Text>()
+                            .joinToString(" ") { it.text }
+                            .trim()
+                            .takeIf { it.isNotBlank() }
+
+                        val thoughtText = reasoningSummary ?: assistantText ?: currentReasoning.toString().takeIf { it.isNotBlank() }
+                        if (!thoughtText.isNullOrBlank()) {
+                            _progress.tryEmit(CuratorMetadataExtractionProgress.Reasoning(thoughtText))
+                        }
+                    }
+                }
+                onLLMStreamingFrameReceived { ctx ->
+                    when (val f = ctx.streamFrame) {
+                        is StreamFrame.ReasoningDelta ->
+                            _progress.tryEmit(CuratorMetadataExtractionProgress.Reasoning(f.summary ?: f.text ?: return@onLLMStreamingFrameReceived))
+                        else -> {}
+                    }
                 }
                 onToolCallStarting { ctx ->
                     logger.i { "[Step $step] Tool call -> ${ctx.toolName}(${ctx.toolArgs})" }
+                    _progress.tryEmit(CuratorMetadataExtractionProgress.Reasoning("Inspecting document with tool: ${ctx.toolName}..."))
                 }
                 onToolCallCompleted { ctx ->
                     logger.d { "[Step $step] Tool result -> ${ctx.toolName}: ${ctx.toolResult.toString().take(200)}" }
@@ -182,6 +222,7 @@ class AudiobookCuratorReader(
                 }
                 onAgentCompleted { ctx ->
                     logger.i { "[Done in $step steps] Agent completed -> ${ctx.result}" }
+                    _progress.tryEmit(CuratorMetadataExtractionProgress.Completed)
                 }
                 onAgentExecutionFailed { ctx ->
                     logger.e(ctx.error) { "[Failed at step $step] Agent error" }
@@ -190,6 +231,7 @@ class AudiobookCuratorReader(
         }
 
         logger.i { "Curator starts: ${session.fileName} (${session.format}, ${session.pageCount} pages)" }
+        _progress.emit(CuratorMetadataExtractionProgress.StartingUp)
         // withTimeoutOrNull (not withTimeout): a TimeoutCancellationException is a CancellationException and
         // would look like the caller was cancelled.
         val curation = withTimeoutOrNull(timeout) {
@@ -201,6 +243,7 @@ class AudiobookCuratorReader(
                     "${curation.chapters.size} chapters, lastContentPage=${curation.lastContentPage}\n" +
                     "Curator notes: ${curation.notes}"
         }
+        _progress.emit(CuratorMetadataExtractionProgress.Completed)
         return curation
     }
 

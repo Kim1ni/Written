@@ -17,6 +17,7 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.includes
 import org.koin.dsl.module
+import com.kmp.written.domain.usecases.ImportBookUseCase
 
 val downloadModule = module {
     singleOf(::TtsAudioPipeline)
@@ -46,6 +47,10 @@ val playerModule = module {
     singleOf(::ChapterPlayerImpl) { bind<ChapterPlayer>() }
 }
 
+val useCaseModule = module {
+    singleOf(::ImportBookUseCase)
+}
+
 fun initKoin(config: KoinAppDeclaration? = null) {
     if (GlobalContext.getOrNull() == null) {
         startKoin {
@@ -59,6 +64,7 @@ fun initKoin(config: KoinAppDeclaration? = null) {
                 networkModule,
                 repositoriesModule,
                 playerModule,
+                useCaseModule,
                 uiModule
             )
         }

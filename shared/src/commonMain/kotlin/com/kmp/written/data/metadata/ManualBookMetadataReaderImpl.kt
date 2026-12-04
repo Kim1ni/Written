@@ -24,9 +24,13 @@ import io.github.yuroyami.kitepdf.PdfPage
 import io.github.yuroyami.kitepdf.core.KiteDocument
 import io.github.yuroyami.kitepdf.core.KiteOutlineItem
 import io.github.yuroyami.kitepdf.epub.EpubDocument
+import com.kmp.written.domain.metadata.ManualMetadataExtractionProgress
+import com.kmp.written.domain.metadata.MetadataExtractionProgress
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
-import kotlin.String
 import kotlin.time.Duration
 import kotlin.time.measureTimedValue
 
@@ -38,15 +42,20 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
     private val logger = Logger.withTag("ManualBookMetadataReaderImpl")
     private var cachedDocument: Pair<String, KiteDocument>? = null
 
+    private val _progress = MutableSharedFlow<MetadataExtractionProgress>(extraBufferCapacity = 64)
+    override val progress: Flow<MetadataExtractionProgress> = _progress.asSharedFlow()
+
     override suspend fun getBookMetadata(
         bookId: BookInfoId,
         file: PlatformFile
     ): BookMetadata = withContext(Dispatchers.IO) {
         logger.i { "[getBookMetadata] START -> bookId: ${bookId.value}, file: ${file.name}" }
+        _progress.emit(ManualMetadataExtractionProgress.OpeningDocument)
 
         val path = file.absolutePath()
         val doc = getOrOpenCachedDoc(file)
 
+        _progress.emit(ManualMetadataExtractionProgress.ExtractingMetadata)
         val cleanTitle = doc.metadata.title?.takeIf { it.isNotBlank() }
             ?: file.name.substringBeforeLast(".")
         logger.i { "[getBookMetadata] Title: '$cleanTitle' (raw metadata title: '${doc.metadata.title}')" }
@@ -59,11 +68,14 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
 
         val (pageCount, pageCountTime) = measureTimedValue { doc.pageCount }
         logger.i { "[getBookMetadata] Total Page Count: $pageCount (evaluated in ${pageCountTime.inWholeMilliseconds}ms)" }
+        _progress.emit(ManualMetadataExtractionProgress.ExtractedMetadata(cleanTitle, pageCount.toString()))
 
+        _progress.emit(ManualMetadataExtractionProgress.ExtractingCover)
         val (coverPath, coverTime) = measureTimedValue {
             extractAndSaveCover(bookId, doc) ?: ""
         }
         logger.i { "[getBookMetadata] Cover extracted to: '$coverPath' in ${coverTime.inWholeMilliseconds}ms" }
+        _progress.emit(ManualMetadataExtractionProgress.ExtractedCover(coverPath))
 
         val format = resolveFormat(file)
 
@@ -97,8 +109,10 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
         }
         val lastPage = totalPages - 1
 
+        _progress.emit(ManualMetadataExtractionProgress.FetchingOutline)
         val (outline, outlineTime) = measureTimedValue { doc.outline }
         logger.i { "[getBookChapters] Fetched outline in ${outlineTime.inWholeMilliseconds}ms -> ${outline.size} root entries" }
+        _progress.emit(ManualMetadataExtractionProgress.FetchedOutline(outline.size))
 
         val chapters = if (outline.isNotEmpty()) {
             val flattenedItems = flattenOutline(doc, outline)
@@ -107,6 +121,7 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
             val result = mutableListOf<ChapterInfo>()
 
             for (i in flattenedItems.indices) {
+                _progress.emit(ManualMetadataExtractionProgress.ResolvingOutlineItemStartPage(i))
                 val (item, depth) = flattenedItems[i]
 
                 val startPage = resolveStartPage(doc, item).coerceIn(0, lastPage)
@@ -116,9 +131,11 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
                     ?.let { resolveStartPage(doc, it.first) }
                     ?: totalPages
                 val endPage = (nextStartPage - 1).coerceIn(startPage, lastPage)
+                _progress.emit(ManualMetadataExtractionProgress.ResolvedOutlineItemPages(i, startPage, endPage))
 
                 logger.d { "[getBookChapters] Chapter $i ('${item.title}'): pages $startPage..$endPage inclusive (depth $depth)" }
 
+                _progress.emit(ManualMetadataExtractionProgress.ExtractingText(startPage, endPage))
                 val (chapterText, textTime) = measureTimedValue {
                     extractTextForRange(doc, startPage, endPage)
                 }
@@ -143,9 +160,11 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
                 )
             }
             logger.i { "[getBookChapters] FINISHED -> Extracted ${result.size} chapters from outline" }
+            _progress.emit(ManualMetadataExtractionProgress.ExtractionComplete(result.size))
             result
         } else {
             logger.w { "[getBookChapters] No document outline found for ${file.name}. Creating fallback full-text chapter." }
+            _progress.emit(ManualMetadataExtractionProgress.FallingBackToFullText)
 
             val (fullText, textTime) = measureTimedValue {
                 extractTextForRange(doc, 0, lastPage)
@@ -170,6 +189,7 @@ class ManualBookMetadataReaderImpl : BookMetadataReader {
                 )
             )
             logger.i { "[getBookChapters] FINISHED -> Created 1 fallback chapter" }
+            _progress.emit(ManualMetadataExtractionProgress.FallbackComplete(1))
             fallbackChapter
         }
 
