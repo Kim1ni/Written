@@ -68,14 +68,16 @@ It's pretty straightforward. Choose the platform configuration up there, then ru
 
 ![Loudly Written Architectural Diagram](assets/architecture.svg)
 
-# Roadmap
-- 
+# Roadmap (If I had more time)
+- Add chapter images/illustrations capture.
+- AI re-arrangement of chapters - divide into book into storylines for people who do not like the author's constant change of POVs.
 
-# Licence
+# License
 
-// Here
+This project is under the GNU GPLv3 license
 
 # Last comment
 
 I had a lot of fun building this. I hope you'll enjoy using it as much as I do.
-PS: If you have ideas of making this better, feel free to reach out.
+PS: I know this is a contest project, but if you have ideas of making this better, 
+or would like make it better yourself, feel free to reach out.
