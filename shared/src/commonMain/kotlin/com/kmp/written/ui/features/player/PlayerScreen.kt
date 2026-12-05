@@ -8,9 +8,12 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalGridApi
+import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,11 +63,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.kmp.written.domain.player.models.ChapterPlayerState
+import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.ui.components.BookImage
-import com.kmp.written.ui.components.models.DevicePreviews
 import com.kmp.written.ui.components.Loading
-import com.kmp.written.ui.components.models.PreviewUtil
 import com.kmp.written.ui.components.models.ActionItem
+import com.kmp.written.ui.components.models.DevicePreviews
+import com.kmp.written.ui.components.models.PreviewUtil
 import com.kmp.written.ui.components.modifiers.fadingEdges
 import com.kmp.written.ui.components.modifiers.onKeyboardPlayback
 import com.kmp.written.ui.features.player.queue.QueuePaneContent
@@ -96,7 +101,7 @@ fun PlayerScreen(
     onBackClick: () -> Unit,
     onOpenQueueClick: () -> Unit,
     onOpenVoiceClick: () -> Unit,
-    onCoverClick: () -> Unit = {},
+    onCoverClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = koinViewModel()
 ) {
@@ -196,9 +201,7 @@ fun VoiceSelectionScreen(
     VoiceSelectionPaneContent(
         voices = uiState.voices,
         selectedVoice = uiState.selectedVoice,
-        onVoiceSelect = { voice ->
-            viewModel.selectVoice(voice)
-        },
+        onVoiceSelect = viewModel::selectVoice,
         onVoiceDownload = viewModel::downloadVoice,
         onCancelDownload = viewModel::cancelVoiceDownload,
         onCloseClick = onCloseClick,
@@ -206,7 +209,7 @@ fun VoiceSelectionScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalGridApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreenContent(
     uiState: PlayerUiState,
@@ -296,344 +299,437 @@ fun PlayerScreenContent(
             .focusRequester(focusRequester)
             .onKeyboardPlayback(uiState.isPlaying, playerControlActions)
     ) { innerPadding ->
-        Column(
+        val canPrevious = uiState.currentChapterIndex > 0 || uiState.timeElapsed > 3.seconds
+        val canNext = uiState.currentChapterIndex < uiState.totalChaptersCount - 1
+        val maxContentWidth = 824.dp
+        var isCompact = true
+
+        Grid(
+            config = {
+                isCompact = constraints.maxWidth.toDp() < 600.dp
+                if (isCompact) {
+                    compactPlayerGridConfig()
+                } else {
+                    mediumAndDesktopPlayerGridConfig()
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .padding(horizontal = 24.dp)
+                .padding(top = 16.dp, bottom = 24.dp)
         ) {
-            Spacer(modifier = Modifier.weight(0.5f))
+            // 1. Cover
+            PlayerCover(
+                coverPath = chapter.bookCoverFilePath,
+                title = chapter.title,
+                onCoverClick = onCoverClick,
+                modifier = Modifier.gridItem(PlayerArea.Cover, Alignment.Center)
+            )
 
-            Column(
+            // 2. Meta
+            PlayerMetadataSection(
+                title = chapter.title,
+                bookName = chapter.bookName,
+                authors = chapter.bookAuthors,
+                isPlaying = uiState.isPlaying,
+                modifier = Modifier.gridItem(
+                    areaId = PlayerArea.Meta,
+                    alignment = (if (isCompact) Alignment.Center else Alignment.Start) as Alignment
+                )
+            )
+
+            // 3. Actions
+            PlayerActionRow(
+                currentChapterIndex = uiState.currentChapterIndex,
+                totalChaptersCount = uiState.totalChaptersCount,
+                selectedVoiceName = uiState.selectedVoice?.name,
+                onOpenQueueClick = onOpenQueueClick,
+                onOpenVoiceClick = onOpenVoiceClick,
+                onOpenTextViewClick = onOpenTextViewClick,
+                modifier = Modifier.gridItem(
+                    areaId = PlayerArea.Actions,
+                    alignment = (if (isCompact) Alignment.Center else Alignment.Start) as Alignment
+                )
+            )
+
+            // 4. Progress
+            PlayerProgressSection(
+                progressFraction = uiState.progressFraction,
+                timeElapsed = uiState.timeElapsed,
+                totalDuration = uiState.totalDuration,
+                onSeekingStarted = playerControlActions.onSeekingStarted,
+                onSeekingFinished = playerControlActions.onSeekingFinished,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 16.dp, bottom = 24.dp)
+                    .gridItem(PlayerArea.Progress, Alignment.Center)
+                    .widthIn(max = maxContentWidth)
+            )
+
+            // 5. Controls
+            PlayerControlButtons(
+                isPlaying = uiState.isPlaying,
+                isSeeking = uiState.isSeeking,
+                canPrevious = canPrevious,
+                canNext = canNext,
+                playerControlActions = playerControlActions,
+                focusRequester = focusRequester,
+                modifier = Modifier
+                    .gridItem(PlayerArea.Controls, Alignment.Center)
+                    .widthIn(max = 412.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun PlayerCover(
+    coverPath: String?,
+    title: String,
+    onCoverClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            onClick = onCoverClick,
+            shape = RoundedCornerShape(16.dp),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .widthIn(max = 280.dp)
+                .heightIn(max = 360.dp)
+                .fillMaxWidth(0.75f)
+                .fillMaxHeight(0.75f)
+                .aspectRatio(0.6188f)
+        ) {
+            BookImage(
+                coverPath = coverPath,
+                contentDescription = title,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Composable
+fun PlayerMetadataSection(
+    title: String,
+    bookName: String,
+    authors: List<String>,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        val fadeLength = 16.dp
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    val fadePx = fadeLength.toPx()
+
+                    val edgeFadeBrush = Brush.horizontalGradient(
+                        0.0f to Color.Transparent,
+                        fadePx / size.width to Color.Black,
+                        (size.width - fadePx) / size.width to Color.Black,
+                        1.0f to Color.Transparent
+                    )
+
+                    drawRect(
+                        brush = edgeFadeBrush,
+                        blendMode = BlendMode.DstIn
+                    )
+                }
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                softWrap = false,
+                maxLines = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .basicMarquee(
+                        iterations = if (isPlaying) Int.MAX_VALUE else 0,
+                        repeatDelayMillis = 0,
+                        initialDelayMillis = 0,
+                        spacing = MarqueeSpacing(32.dp),
+                        velocity = 40.dp
+                    )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = bookName,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        val authorsText = authors.joinToString(", ")
+        if (authorsText.isNotBlank()) {
+            Text(
+                text = "by $authorsText",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun PlayerActionRow(
+    currentChapterIndex: Int,
+    totalChaptersCount: Int,
+    selectedVoiceName: String?,
+    onOpenQueueClick: () -> Unit,
+    onOpenVoiceClick: () -> Unit,
+    onOpenTextViewClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val actionItems = remember(
+        currentChapterIndex,
+        totalChaptersCount,
+        selectedVoiceName
+    ) {
+        listOf(
+            ActionItem(
+                icon = Res.drawable.ic_list,
+                label = "${currentChapterIndex + 1} of $totalChaptersCount Chapters",
+                action = onOpenQueueClick
+            ),
+            ActionItem(
+                icon = Res.drawable.ic_record_voice_order,
+                label = selectedVoiceName ?: "Voices",
+                action = onOpenVoiceClick
+            ),
+            ActionItem(
+                icon = Res.drawable.ic_menu_open,
+                label = "Text View",
+                action = onOpenTextViewClick
+            )
+        )
+    }
+
+    val actionLazyListState = rememberLazyListState()
+
+    LazyRow(
+        state = actionLazyListState,
+        horizontalArrangement = Arrangement.spacedBy(
+            12.dp,
+            Alignment.CenterHorizontally
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .fadingEdges(
+                scrollableState = actionLazyListState,
+                orientation = Orientation.Horizontal
+            )
+            .focusGroup()
+    ) {
+        items(actionItems, key = { it.label }) { item ->
+            Surface(
+                onClick = item.action,
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
-
-                // Book Cover Image
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(
-                        onClick = onCoverClick,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 8.dp,
-                        modifier = Modifier
-                            .widthIn(min = 67.dp, max = 280.dp)
-                            .heightIn(min = 96.dp, max = 360.dp)
-                            .fillMaxWidth(0.75f)
-                            .aspectRatio(0.6188f)
-                    ) {
-                        BookImage(
-                            coverPath = chapter.bookCoverFilePath,
-                            contentDescription = chapter.title,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.weight(0.5f))
-
-                // Title and Author
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    val fadeLength = 16.dp
-                    Box(
-                        modifier = Modifier
-                            .graphicsLayer {
-                                compositingStrategy = CompositingStrategy.Offscreen
-                            }
-                            .drawWithContent {
-                                drawContent()
-                                val fadePx = fadeLength.toPx()
-
-                                // Fade out at leading and trailing edges
-                                val edgeFadeBrush = Brush.horizontalGradient(
-                                    0.0f to Color.Transparent,
-                                    fadePx / size.width to Color.Black,
-                                    (size.width - fadePx) / size.width to Color.Black,
-                                    1.0f to Color.Transparent
-                                )
-
-                                drawRect(
-                                    brush = edgeFadeBrush,
-                                    blendMode = BlendMode.DstIn
-                                )
-                            }
-                    ) {
-                        Text(
-                            text = chapter.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = TextAlign.Center,
-                            softWrap = false,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .basicMarquee(
-                                    iterations = if (uiState.isPlaying) Int.MAX_VALUE else 0,
-                                    repeatDelayMillis = 0,
-                                    initialDelayMillis = 0,
-                                    spacing = MarqueeSpacing(32.dp),
-                                    velocity = 40.dp
-                                )
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = chapter.bookName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    val authorsText = chapter.bookAuthors.joinToString(", ")
-                    if (authorsText.isNotBlank()) {
-                        Text(
-                            text = "by $authorsText",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Action Chips Row with ActionItems & fadingEdges
-                val actionItems = remember(
-                    uiState.currentChapterIndex,
-                    uiState.totalChaptersCount,
-                    uiState.selectedVoice
-                ) {
-                    listOf(
-                        ActionItem(
-                            icon = Res.drawable.ic_list,
-                            label = "${uiState.currentChapterIndex + 1} of ${uiState.totalChaptersCount} Chapters",
-                            action = onOpenQueueClick
-                        ),
-                        ActionItem(
-                            icon = Res.drawable.ic_record_voice_order,
-                            label = uiState.selectedVoice?.name ?: "Voices",
-                            action = onOpenVoiceClick
-                        ),
-                        ActionItem(
-                            icon = Res.drawable.ic_menu_open,
-                            label = "Text View",
-                            action = onOpenTextViewClick
-                        )
-                    )
-                }
-
-                val actionLazyListState = rememberLazyListState()
-
-                LazyRow(
-                    state = actionLazyListState,
-                    horizontalArrangement = Arrangement.spacedBy(
-                        12.dp,
-                        Alignment.CenterHorizontally
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fadingEdges(
-                            scrollableState = actionLazyListState,
-                            orientation = Orientation.Horizontal
-                        )
-                        .focusGroup()
-                ) {
-                    items(actionItems, key = { it.label }) { item ->
-                        Surface(
-                            onClick = item.action,
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(
-                                    horizontal = 16.dp,
-                                    vertical = 10.dp
-                                )
-                            ) {
-                                Icon(
-                                    painter = painterResource(item.icon),
-                                    contentDescription = item.label,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = item.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Progress Slider and Timers
-                Column(modifier = Modifier.fillMaxWidth().focusGroup()) {
-                    var sliderPosition by remember(uiState.progressFraction) {
-                        mutableStateOf<Float?>(
-                            null
-                        )
-                    }
-                    val currentFraction = sliderPosition ?: uiState.progressFraction
-
-                    Slider(
-                        value = currentFraction,
-                        onValueChange = {
-                            sliderPosition = it
-                            playerControlActions.onSeekingStarted()
-                        },
-                        onValueChangeFinished = {
-                            sliderPosition?.let { fraction ->
-                                val totalMs = uiState.totalDuration.inWholeMilliseconds
-                                if (totalMs > 0) {
-                                    val targetMs =
-                                        (totalMs * fraction.coerceIn(0f, 1f)).toLong()
-                                    playerControlActions.onSeekingFinished(targetMs.milliseconds)
-                                }
-                            }
-                            sliderPosition = null
-                        },
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = uiState.timeElapsed.formatTime(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        val remaining = uiState.totalDuration - uiState.timeElapsed
-                        Text(
-                            text = "-${remaining.formatTime()}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Player Controls
-                val canPrevious = uiState.currentChapterIndex > 0 || uiState.timeElapsed > 3.seconds
-                val canNext = uiState.currentChapterIndex < uiState.totalChaptersCount - 1
-
                 Row(
-                    modifier = Modifier.fillMaxWidth().focusGroup(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(
+                        horizontal = 16.dp,
+                        vertical = 10.dp
+                    )
                 ) {
-                    IconButton(
-                        onClick = playerControlActions.onPrevious,
-                        enabled = canPrevious
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_skip_previous),
-                            contentDescription = "Previous Chapter",
-                            tint = if (canPrevious) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.38f),
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
+                    Icon(
+                        painter = painterResource(item.icon),
+                        contentDescription = item.label,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
+}
 
-                    IconButton(onClick = { playerControlActions.onRewindBy(10.seconds) }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_replay_30),
-                            contentDescription = "Rewind 10s",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
+@Composable
+fun PlayerProgressSection(
+    progressFraction: Float,
+    timeElapsed: Duration,
+    totalDuration: Duration,
+    onSeekingStarted: () -> Unit,
+    onSeekingFinished: (Duration) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth().focusGroup()) {
+        var sliderPosition by remember(progressFraction) {
+            mutableStateOf<Float?>(null)
+        }
+        val currentFraction = sliderPosition ?: progressFraction
 
-                    // Play / Pause Button
-                    Surface(
-                        onClick = {
-                            if (uiState.isPlaying) {
-                                playerControlActions.onPausePress()
-                            } else {
-                                playerControlActions.onPlayPress()
-                            }
-                        },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.size(64.dp).focusRequester(focusRequester)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            if (uiState.isSeeking) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(32.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 3.dp
-                                )
-                            } else {
-                                Icon(
-                                    painter = painterResource(
-                                        if (uiState.isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
-                                    ),
-                                    contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-                                    modifier = Modifier.size(32.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    IconButton(onClick = { playerControlActions.onAdvanceBy(10.seconds) }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_forward_30),
-                            contentDescription = "Forward 10s",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = playerControlActions.onNext,
-                        enabled = canNext
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_skip_next),
-                            contentDescription = "Next Chapter",
-                            tint = if (canNext) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.38f),
-                            modifier = Modifier.size(28.dp)
-                        )
+        Slider(
+            value = currentFraction,
+            onValueChange = {
+                sliderPosition = it
+                onSeekingStarted()
+            },
+            onValueChangeFinished = {
+                sliderPosition?.let { fraction ->
+                    val totalMs = totalDuration.inWholeMilliseconds
+                    if (totalMs > 0) {
+                        val targetMs = (totalMs * fraction.coerceIn(0f, 1f)).toLong()
+                        onSeekingFinished(targetMs.milliseconds)
                     }
                 }
+                sliderPosition = null
+            },
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
 
-                Spacer(modifier = Modifier.weight(0.2f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = timeElapsed.formatTime(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            val remaining = totalDuration - timeElapsed
+            Text(
+                text = "-${remaining.formatTime()}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun PlayerControlButtons(
+    isPlaying: Boolean,
+    isSeeking: Boolean,
+    canPrevious: Boolean,
+    canNext: Boolean,
+    playerControlActions: PlayerControlActions,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().focusGroup(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(
+            onClick = playerControlActions.onPrevious,
+            enabled = canPrevious
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_skip_previous),
+                contentDescription = "Previous Chapter",
+                tint = if (canPrevious) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.38f),
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        IconButton(onClick = { playerControlActions.onRewindBy(10.seconds) }) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_replay_30),
+                contentDescription = "Rewind 10s",
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        // Play / Pause Button
+        Surface(
+            onClick = {
+                if (isPlaying) {
+                    playerControlActions.onPausePress()
+                } else {
+                    playerControlActions.onPlayPress()
+                }
+            },
+            shape = CircleShape,
+            color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary,
+            contentColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary,
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .size(64.dp)
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (isSeeking) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(32.dp),
+                        color = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 3.dp
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(
+                            if (isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play
+                        ),
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
+        }
+
+        IconButton(onClick = { playerControlActions.onAdvanceBy(10.seconds) }) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_forward_30),
+                contentDescription = "Forward 10s",
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        IconButton(
+            onClick = playerControlActions.onNext,
+            enabled = canNext
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_skip_next),
+                contentDescription = "Next Chapter",
+                tint = if (canNext) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.38f),
+                modifier = Modifier.size(28.dp)
+            )
         }
     }
 }

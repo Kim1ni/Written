@@ -13,7 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -150,6 +153,9 @@ fun ChapterTextView(
         isTouched = false
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+
     // "detached" = the user scrolled away, so stop auto-following the current sentence.
     var detached by remember { mutableStateOf(false) }
     val isDragged by listState.interactionSource.collectIsDraggedAsState()
@@ -157,7 +163,7 @@ fun ChapterTextView(
     LaunchedEffect(isPlaying) { if (isPlaying) detached = false }
 
     val isScrolling = detached && listState.isScrollInProgress
-    val showChrome = !isPlaying || (isTouched && !isScrolling)
+    val showChrome = !isPlaying || ((isTouched || isHovered) && !isScrolling)
     val chromeAlpha by animateFloatAsState(
         targetValue = if (showChrome) 1f else 0f,
         label = "chromeAlpha"
@@ -201,6 +207,7 @@ fun ChapterTextView(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .hoverable(interactionSource)
             .onKeyboardPlayback(isPlaying, playerControlActions)
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -395,6 +402,7 @@ fun ChapterTextView(
                 total = playerState.totalDuration,
                 trackColor = hudTrackColor,
                 timeColor = hudTimeColor,
+                isPlaying = isPlaying,
                 modifier = Modifier.alpha(progressAlpha),
             )
             Spacer(Modifier.height(12.dp))
@@ -587,7 +595,7 @@ private fun ChapterEdgeTab(
         shadowElevation = HudElevation,
         modifier = Modifier
             .width(36.dp)
-            .heightIn(max = 220.dp)
+            .height(220.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -613,11 +621,12 @@ private fun ProgressBlock(
     trackColor: Color,
     timeColor: Color,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = false,
 ) {
     Column(modifier.fillMaxWidth()) {
         LinearProgressIndicator(
             progress = { fraction },
-            color = MaterialTheme.colorScheme.primary,
+            color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary,
             trackColor = trackColor,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -699,8 +708,8 @@ private fun ControlsRow(
                 Surface(
                     onClick = onPlayPauseClick,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = dim),
-                    contentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = dim),
+                    color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer.copy(alpha = dim) else MaterialTheme.colorScheme.primary.copy(alpha = dim),
+                    contentColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = dim) else MaterialTheme.colorScheme.onPrimary.copy(alpha = dim),
                     shadowElevation = (HudElevation.value * (1f - secondaryAlpha)).dp,
                     modifier = Modifier.size(HudButtonHeight - 8.dp)
                 ) {
@@ -708,7 +717,7 @@ private fun ControlsRow(
                         if (isSeeking) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = dim),
+                                color = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = dim) else MaterialTheme.colorScheme.onPrimary.copy(alpha = dim),
                                 strokeWidth = 2.5.dp
                             )
                         } else {
