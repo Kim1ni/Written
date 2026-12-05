@@ -74,7 +74,7 @@ It's pretty straightforward. Choose the platform configuration up there, then ru
 
 # License
 
-This project is under the GNU GPLv3 license
+This project is under the **[GNU GPLv3 license](/LICENSE)**
 
 # Last comment
 
