@@ -120,7 +120,7 @@ class PlayerViewModel(
     }
 
     fun seekToSentence(sentenceIndex: Int) {
-        chapterPlayer.seekToSentence(sentenceIndex)
+        chapterPlayer.onSeekingFinished(sentenceIndex)
     }
 
     fun toggleSpeed() {

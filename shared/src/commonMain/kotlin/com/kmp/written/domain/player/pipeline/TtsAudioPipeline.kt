@@ -109,6 +109,33 @@ class TtsAudioPipeline(
     val isRunning: Boolean get() = job?.isActive == true
 
     /**
+     * Immediately stops running playback, flushes audio buffers, and restarts playback of [text]
+     * at [sentenceIndex] / [positionMs] with updated engine settings.
+     */
+    fun applySettingsAndRestart(
+        scope: CoroutineScope,
+        text: String,
+        positionMs: Long,
+        sentenceIndex: Int,
+        keepPaused: Boolean = false,
+        onProgress: (sentenceIndex: Int, positionMs: Long, totalMs: Long) -> Unit = { _, _, _ -> },
+        onFinished: () -> Unit = {},
+        onError: (Throwable) -> Unit = {},
+    ) {
+        stop(preserveTime = true)
+        playText(
+            scope = scope,
+            text = text,
+            positionMs = positionMs,
+            keepPaused = keepPaused,
+            targetSentenceIndex = sentenceIndex,
+            onProgress = onProgress,
+            onFinished = onFinished,
+            onError = onError
+        )
+    }
+
+    /**
      * Starts (or restarts) playback of [text] from [positionMs].
      *
      * @param keepPaused if true, the new run starts paused (use for seeking while paused).
@@ -119,6 +146,7 @@ class TtsAudioPipeline(
         text: String,
         positionMs: Long,
         keepPaused: Boolean = false,
+        targetSentenceIndex: Int? = null,
         onProgress: (sentenceIndex: Int, positionMs: Long, totalMs: Long) -> Unit = { _, _, _ -> },
         onFinished: () -> Unit = {},
         onError: (Throwable) -> Unit = {},
@@ -157,13 +185,24 @@ class TtsAudioPipeline(
                     return@launch
                 }
 
-                val startIdx = indexAt(list, positionMs)
+                val startIdx = if (targetSentenceIndex != null && targetSentenceIndex in list.indices) {
+                    targetSentenceIndex
+                } else {
+                    indexAt(list, positionMs)
+                }
+
+                val startPositionMs = if (targetSentenceIndex != null && targetSentenceIndex in list.indices) {
+                    startOf(list, startIdx)
+                } else {
+                    positionMs
+                }
+
                 val initialTotal = totalDurationMs(list)
                 _totalDuration.value = initialTotal.milliseconds
                 _currentSentenceIndex.value = startIdx
 
                 if (!_manualSeeking.value) {
-                    onProgress(startIdx, positionMs, initialTotal)
+                    onProgress(startIdx, startPositionMs, initialTotal)
                 }
 
                 coroutineScope {
@@ -173,12 +212,11 @@ class TtsAudioPipeline(
                         playChunk(
                             chunk = chunk,
                             startIdx = startIdx,
-                            positionMs = positionMs,
+                            positionMs = startPositionMs,
                             sentences = list,
                             onProgress = onProgress,
                         )
-                    }
-                }
+                    }                }
 
                 sink.drain()
                 if (job !== me) return@launch // superseded while draining: stay silent

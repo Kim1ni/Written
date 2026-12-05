@@ -87,7 +87,7 @@ interface ChapterPlayer {
     /**
      * Seeks directly to the start of the sentence at [sentenceIndex]
      */
-    fun seekToSentence(sentenceIndex: Int)
+    fun onSeekingFinished(sentenceIndex: Int)
 
     /**
      * Sets the playback speed factor (e.g., 1.0f, 1.25f, 1.5f).

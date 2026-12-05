@@ -160,17 +160,19 @@ class ChapterPlayerImpl(
         chapter: PlayerChapter,
         positionMs: Long,
         keepPaused: Boolean = false,
+        targetSentenceIndex: Int? = null,
     ) {
         coroutineScope.launch {
             bookRepository.updateBookLastPlayed(chapter.bookId, chapter.uid)
             val chapterText = chapterRepository.chapterText(chapter.uid)
-            logger.i { "Starting '${chapter.title}' (${chapterText.length} chars) at ${positionMs}ms, keepPaused=$keepPaused" }
+            logger.i { "Starting '${chapter.title}' (${chapterText.length} chars) at ${positionMs}ms, targetSentenceIdx=$targetSentenceIndex, keepPaused=$keepPaused" }
 
             audioTts.playText(
                 scope = coroutineScope,
                 text = chapterText,
                 positionMs = positionMs,
                 keepPaused = keepPaused,
+                targetSentenceIndex = targetSentenceIndex,
                 onProgress = { sentenceIndex, pos, totalMs ->
                     persistProgressThrottled(chapter.uid, sentenceIndex, pos, totalMs)
                 },
@@ -244,13 +246,19 @@ class ChapterPlayerImpl(
                 chapterInfo.toPlayerChapter(chapter)
             }
 
-            logger.i { "Enqueuing ${remainingPlayerChapters.size} chapters starting from index ${chapter.index}" }
-            play(remainingPlayerChapters)
+            val savedSentenceIndex = remainingChapterInfos.firstOrNull()?.lastPlayedSentenceIndex
+
+            logger.i { "Enqueuing ${remainingPlayerChapters.size} chapters starting from index ${chapter.index}, savedSentenceIdx=$savedSentenceIndex" }
+            play(remainingPlayerChapters, initialSentenceIndex = savedSentenceIndex)
         }
     }
 
     override fun play(chapters: List<PlayerChapter>) {
-        logger.i { "play(chapters) called -> ${chapters.size} chapters" }
+        play(chapters, initialSentenceIndex = null)
+    }
+
+    private fun play(chapters: List<PlayerChapter>, initialSentenceIndex: Int? = null) {
+        logger.i { "play(chapters, initialSentenceIdx=$initialSentenceIndex) called -> ${chapters.size} chapters" }
         if (chapters.isEmpty()) return
 
         coroutineScope.launch {
@@ -263,7 +271,11 @@ class ChapterPlayerImpl(
             } else {
                 0L
             }
-            startChapter(firstChapter, positionMs = resumeMs)
+            startChapter(
+                chapter = firstChapter,
+                positionMs = resumeMs,
+                targetSentenceIndex = if (resumeMs > 0L) initialSentenceIndex else null
+            )
         }
     }
 
@@ -360,16 +372,45 @@ class ChapterPlayerImpl(
         )
     }
 
-    override fun seekToSentence(sentenceIndex: Int) {
+    override fun onSeekingFinished(sentenceIndex: Int) {
+        logger.i { "onSeekingFinished(sentenceIndex: $sentenceIndex) called" }
+        val currentChapter = _playerState.value.currentChapter ?: run {
+            logger.w { "onSeekingFinished called but currentChapter is null" }
+            audioTts.onSeekingFinished()
+            return
+        }
+
         val startMs = audioTts.getSentenceStartMs(sentenceIndex)
-        logger.i { "seekToSentence($sentenceIndex) -> startMs: $startMs" }
-        onSeekingFinished(startMs.milliseconds)
+        startChapter(
+            chapter = currentChapter,
+            positionMs = startMs,
+            keepPaused = audioTts.isPaused.value,
+            targetSentenceIndex = sentenceIndex
+        )
     }
 
     override fun setVoice(voiceInfo: VoiceInfo) {
         logger.i { "setVoice -> '${voiceInfo.name}' (${voiceInfo.id.value})" }
         coroutineScope.launch {
             settingsRepository.setVoice(voiceInfo)
+            val currentState = _playerState.value
+            val currentChapter = currentState.currentChapter
+            if (currentChapter != null && (audioTts.isRunning || currentState.isPlaying)) {
+                logger.i { "Re-starting audio for new voice: '${voiceInfo.name}'" }
+                val chapterText = chapterRepository.chapterText(currentChapter.uid)
+                audioTts.applySettingsAndRestart(
+                    scope = coroutineScope,
+                    text = chapterText,
+                    positionMs = currentState.timeElapsed.inWholeMilliseconds,
+                    sentenceIndex = currentState.currentSentenceIndex,
+                    keepPaused = audioTts.isPaused.value,
+                    onProgress = { sentenceIndex, pos, totalMs ->
+                        persistProgressThrottled(currentChapter.uid, sentenceIndex, pos, totalMs)
+                    },
+                    onFinished = { next() },
+                    onError = { error -> logger.e(error) { "Playback failed after voice change" } }
+                )
+            }
         }
     }
 
@@ -378,6 +419,24 @@ class ChapterPlayerImpl(
         logger.i { "setSpeed -> requested: $speed, clamped: $clampedSpeed" }
         coroutineScope.launch {
             settingsRepository.setSpeed(clampedSpeed)
+            val currentState = _playerState.value
+            val currentChapter = currentState.currentChapter
+            if (currentChapter != null && (audioTts.isRunning || currentState.isPlaying)) {
+                logger.i { "Re-starting audio for new speed: $clampedSpeed" }
+                val chapterText = chapterRepository.chapterText(currentChapter.uid)
+                audioTts.applySettingsAndRestart(
+                    scope = coroutineScope,
+                    text = chapterText,
+                    positionMs = currentState.timeElapsed.inWholeMilliseconds,
+                    sentenceIndex = currentState.currentSentenceIndex,
+                    keepPaused = audioTts.isPaused.value,
+                    onProgress = { sentenceIndex, pos, totalMs ->
+                        persistProgressThrottled(currentChapter.uid, sentenceIndex, pos, totalMs)
+                    },
+                    onFinished = { next() },
+                    onError = { error -> logger.e(error) { "Playback failed after speed change" } }
+                )
+            }
         }
     }
 
