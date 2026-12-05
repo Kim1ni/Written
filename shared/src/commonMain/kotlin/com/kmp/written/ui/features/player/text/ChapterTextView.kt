@@ -707,6 +707,7 @@ private fun ControlsRow(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
                 Surface(
                     onClick = onPlayPauseClick,
+                    enabled = !isSeeking,
                     shape = CircleShape,
                     color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer.copy(alpha = dim) else MaterialTheme.colorScheme.primary.copy(alpha = dim),
                     contentColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = dim) else MaterialTheme.colorScheme.onPrimary.copy(alpha = dim),

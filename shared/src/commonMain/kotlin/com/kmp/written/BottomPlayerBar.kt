@@ -168,6 +168,7 @@ fun BottomPlayerBar(
                     // Play / Pause Pill Surface
                     Surface(
                         onClick = onPlayPauseClick,
+                        enabled = !isSeeking,
                         shape = CircleShape,
                         color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary,
                         contentColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary,

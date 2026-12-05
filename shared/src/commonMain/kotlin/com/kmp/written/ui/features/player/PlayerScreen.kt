@@ -681,6 +681,7 @@ fun PlayerControlButtons(
                     playerControlActions.onPlayPress()
                 }
             },
+            enabled = !isSeeking,
             shape = CircleShape,
             color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary,
             contentColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary,
