@@ -50,7 +50,7 @@ class HomeViewModel(
             }.collect { (books, recentBooks, tags) ->
                 allBooksList = books
                 _uiState.update { current ->
-                    val filteredBooks = filterBooks(allBooksList, current.selectedTag)
+                    val filteredBooks = filterBooks(allBooksList, recentBooks, current.selectedTag)
                     current.copy(
                         books = filteredBooks,
                         recentBooks = recentBooks,
@@ -68,9 +68,10 @@ class HomeViewModel(
         }
     }
 
-    private fun filterBooks(books: List<BookInfo>, tag: TagInfo?): List<BookInfo> {
+    private fun filterBooks(books: List<BookInfo>, recentBooks: List<BookInfo>, tag: TagInfo?): List<BookInfo> {
         return if (tag == null) {
-            books
+            val recentIds = recentBooks.map { it.id }.toSet()
+            books.filterNot { recentIds.contains(it.id) }
         } else {
             books.filter { book -> book.tags.any { it.id == tag.id } }
         }
@@ -101,7 +102,7 @@ class HomeViewModel(
             val newTag = if (current.selectedTag?.id == tag?.id) null else tag
             current.copy(
                 selectedTag = newTag,
-                books = filterBooks(allBooksList, newTag)
+                books = filterBooks(allBooksList, current.recentBooks, newTag)
             )
         }
     }

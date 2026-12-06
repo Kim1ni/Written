@@ -314,12 +314,21 @@ fun HomeScreenContent(
                 }
             }
 
-            if (uiState.books.isEmpty()) {
-                Empty(
-                    message = "No books added yet.\nClick the import button above to get started.",
-                    actionLabel = "Import Book",
-                    onActionClick = onImportClick
-                )
+            val activeTag = uiState.selectedTag
+            if (uiState.books.isEmpty() && (activeTag != null || uiState.recentBooks.isEmpty())) {
+                if (activeTag != null) {
+                    Empty(
+                        message = "No books found with tag #${activeTag.name}",
+                        actionLabel = "Clear Filter",
+                        onActionClick = { onTagSelect(activeTag) }
+                    )
+                } else {
+                    Empty(
+                        message = "No books added yet.\nClick the import button above to get started.",
+                        actionLabel = "Import Book",
+                        onActionClick = onImportClick
+                    )
+                }
             } else {
                 LazyVerticalGrid(
                     state = lazyGridState,
@@ -345,6 +354,7 @@ fun HomeScreenContent(
 
                     bookItems(
                         books = uiState.books,
+                        isTagSelected = uiState.selectedTag != null,
                         onBookClick = onBookClick
                     )
                 }
@@ -449,16 +459,20 @@ fun LazyGridScope.recentReads(
 
 fun LazyGridScope.bookItems(
     books: List<BookInfo>,
+    isTagSelected: Boolean,
     onBookClick: (BookInfo) -> Unit
 ) {
+    if (books.isEmpty()) return
+
     fullWidthItem {
         Text(
-            text = "Your other books",
+            text = if (isTagSelected) "Books" else "Your other books",
             style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
         )
     }
 
-    items(books) { book ->
+    items(books, key = { it.id.value }) { book ->
         BookGridCard(
             book = book,
             onClick = { onBookClick(book) }
