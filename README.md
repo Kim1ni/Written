@@ -19,24 +19,90 @@ FYI: It was meant for fiction and storybooks mostly.
 
 # Demo
 
-# How to run the project
+# Screenshots
+
+## Mobile Experience
+
+| Feature | Preview | Description |
+| :--- | :---: | :--- |
+| **Real-Time Torch Reading Mode** | <img src="assets/screenshots/torch_reading_mode.jpeg" width="200" alt="Torch Reading Mode" /> | Signature ambient reading experience with a warm beam of light dynamically illuminating the active spoken sentence in real-time. |
+| **Adaptive Audiobook Player** | <img src="assets/screenshots/audiobook_player.jpeg" width="200" alt="Adaptive Audio Player" /> | Full-screen player featuring high-res book cover artwork, chapter queue, on-device voice model selector, and active playback controls. |
+| **Chapter Text Reader** | <img src="assets/screenshots/chapter_text_reader.jpeg" width="200" alt="Chapter Text Reader" /> | Synchronized reader view with active line gutter markers, quick speed/voice HUD pills, and edge chapter navigation tabs. |
+| **"Up Next" Wavy Countdown** | <img src="assets/screenshots/chapter_end_countdown_running.jpeg" width="200" alt="Up Next Countdown" /> | End-of-chapter transition with a 5-second circular wavy progress countdown ring and tap-anywhere-to-continue gesture. |
+| **AI Book Metadata & Extraction** | <img src="assets/screenshots/ai_metadata_extraction.jpeg" width="200" alt="AI Extraction" /> | Live Koog AI agent extraction status banners (*"Importing..."*, *"Starting extraction..."*) and automatic genre tag classification. |
+| **Home Library & Mini Player** | <img src="assets/screenshots/home_library.jpeg" width="200" alt="Home Library & Player" /> | Recently read carousel, genre filter chips, bottom navigation, and responsive mini bottom player bar with a 2dp progress line. |
+| **Countdown Paused Control State** | <img src="assets/screenshots/chapter_end_countdown_paused.jpeg" width="200" alt="Countdown Paused State" /> | Paused state for the end-of-chapter countdown featuring *"Resume"* and *"Stop Here"* controls. |
+
+## Desktop Experience
+
+| Feature | Preview | Description |
+| :--- | :---: | :--- |
+| **Desktop Real-Time Torch Reading Mode** | <img src="assets/screenshots/desktop_torch_reading.png" width="420" alt="Desktop Torch Reading Mode" /> | Ambient dark desktop reading mode with persistent navigation rail and a warm beam of light illuminating the active sentence. |
+| **Desktop Full Audiobook Player** | <img src="assets/screenshots/desktop_audiobook_player.png" width="420" alt="Desktop Audiobook Player" /> | Wide full-screen player layout with left navigation rail, centered cover artwork, chapter info, voice model selector, and active controls. |
+| **Desktop Chapter Text Reader** | <img src="assets/screenshots/desktop_chapter_reader.png" width="420" alt="Desktop Chapter Text Reader" /> | Synchronized desktop reader with active sentence gutter markers, speed/voice HUD pills, and edge chapter navigation tab. |
+| **Desktop Home & Navigation Rail** | <img src="assets/screenshots/desktop_home.png" width="420" alt="Desktop Home Screen" /> | Native desktop layout with a persistent left navigation rail, wide multi-browse carousel, top genre filter chips, and bottom player bar. |
+| **Desktop Book Details & Split View** | <img src="assets/screenshots/desktop_book_details.png" width="420" alt="Desktop Book Details Screen" /> | Wide 2-pane desktop layout showing book cover artwork and metadata on the left with a dedicated scrollable chapters list on the right. |
+
+# How to Run the Project
 
 ## Prerequisites
 
-- **API Keys Setup (`local.properties`)**: Create a `local.properties` file in the project root (see `local.properties.example`) and add your `GEMINI_API_KEY=your_key` for AI book metadata extraction.
-- **Active internet connection**: Needed initially to download voice models from Hugging Face — once downloaded, speech synthesis runs fully offline.
-- **Patience**: The TTS engine may take a moment to initialize on first launch, and voice models require time to download.
-- **Downloaded voice model (At least one)**: Select and download at least one voice model before playing a chapter.
-- **A document of your choosing**: Supports EPUB and PDF file formats.
+- **IDE**: [Android Studio](https://developer.android.com/studio) (2024.1+ Ladybug/Meerkat).
+- **JDK**: Java Development Kit (JDK 17 or JDK 21).
+- **Target Device / Environment**:
+  - **Android**: Android device or emulator running Android 10 (API Level 29) or higher.
+  - **Desktop**: macOS, Linux, or Windows host environment.
+- **Gemini API Key Setup (`local.properties`) *(Optional, but Recommended)***: 
+  Providing a Gemini API key is **optional**, but **highly recommended for the best experience** (enables AI-powered book summary, genre classification, and chapter storyline extraction when importing books).
 
-## RUN IT!!!
-It's pretty straightforward. Choose the platform configuration up there, then run it.
+  **How to get a key**:
+  1. Go to **[Google AI Studio](https://aistudio.google.com/app/apikey)** and create a free API key.
+  2. Copy `local.properties.example` to `local.properties` in the project root:
+     ```bash
+     cp local.properties.example local.properties
+     ```
+  3. Open `local.properties` and add your key:
+     ```properties
+     GEMINI_API_KEY=your_gemini_api_key_here
+     ```
+- **Active Internet Connection**: Required on first launch to download voice models from Hugging Face — once downloaded, speech synthesis runs 100% offline.
+- **EPUB or PDF Book**: Supports importing EPUB and PDF document formats.
+
+## Running the App
+
+### Option A: From Android Studio (Recommended)
+
+1. Open the project folder in Android Studio and wait for Gradle sync to complete.
+2. Select your target configuration from the top toolbar dropdown:
+   - **`androidApp`**: To launch on a connected Android device or emulator.
+   - **`desktopApp`**: To launch the native desktop app.
+3. Click the green **Run ▶** button (or press `Shift + F10` / `Control + R`).
+
+### Option B: From Command Line Terminal
+
+- **Run Desktop Application**:
+  ```bash
+  ./gradlew :desktopApp:run
+  ```
+
+- **Install & Run Android Debug APK**:
+  ```bash
+  ./gradlew :androidApp:installDebug
+  ```
+
+## Getting Started in the App
+
+1. Launch the app on your device or desktop.
+2. Go to **Voice Settings** and download at least one voice model - you can delete the existing one or downloading one if you don't like it..
+3. Import an EPUB or PDF book using the **Import Book (+)** button.
+4. Tap any chapter to start listening with real-time word/sentence highlighting!
 
 # Built using
 
 ## Multiplatform Libraries
 
 - **[Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html)**: Code sharing across Android and Desktop.
+- **[Compose Multiplatform](https://www.jetbrains.com/lp/compose-multiplatform/)**: Declarative UI framework shared seamlessly across Android and Desktop.
 - **[BuildKonfig](https://github.com/yshrsmz/BuildKonfig)**: Secure multiplatform BuildConfig generator for KMP API keys and environment properties.
 - **[Coil 3](https://coil-kt.github.io/coil/)**: Image Loading and caching for Compose Multiplatform.
 - **[FileKit](https://github.com/vinceglb/FileKit)**: Cross-platform file picker and document imports via native dialogs. 
@@ -44,11 +110,11 @@ It's pretty straightforward. Choose the platform configuration up there, then ru
 - **[KitePDF](https://github.com/yuroyami/KitePDF)**: Document metadata rendering and text extraction for PDF files.
 - **[Koin](https://insert-koin.io/)**: Pragmatic lightweight dependency injection framework for Kotlin & KMP.
 - **[Koog](https://github.com/KoogAI/koog)**: Modern AI Agent framework for intelligent book metadata and chapter extraction.
+- **[Kotlinx Serialization](https://github.com/Kotlin/kotlinx.serialization)**: Kotlin multiplatform JSON serialization and deserialization.
 - **[Ktor](https://ktor.io/)**: Asynchronous network client for resource access over HTTP.
 - **[Navigation3 (Nav3)](https://developer.android.com/guide/navigation)**: Adaptive Compose Navigation 3 via a controlled type-safe backstack.
 - **[Preferences DataStore](https://developer.android.com/topic/libraries/architecture/datastore)**: Persistent storage for settings as key-value pairs.
 - **[Room 3](https://developer.android.com/kotlin/multiplatform/room)**: Abstraction layer for simplified SQLite database interaction on KMP.
-- **[Kotlinx Serialization](https://github.com/Kotlin/kotlinx.serialization)**: Kotlin multiplatform JSON serialization and deserialization.
 
 ## Android Libraries
 
@@ -71,6 +137,7 @@ It's pretty straightforward. Choose the platform configuration up there, then ru
 # Roadmap (If I had more time)
 - Add chapter images/illustrations capture.
 - AI re-arrangement of chapters - divide into book into storylines for people who do not like the author's constant change of POVs.
+- Support for frontier TTS models.
 
 # License
 
