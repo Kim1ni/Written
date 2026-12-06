@@ -90,6 +90,16 @@ interface ChapterPlayer {
     fun onSeekingFinished(sentenceIndex: Int)
 
     /**
+     * Jumps directly to a chapter in the existing active queue without clearing the queue
+     */
+    fun seekToChapter(chapter: PlayerChapter)
+
+    /**
+     * Swaps the positions of two items in the queue
+     */
+    fun swapQueueItems(fromPosition: Int, toPosition: Int)
+
+    /**
      * Sets the playback speed factor (e.g., 1.0f, 1.25f, 1.5f).
      */
     fun setSpeed(speed: Float)

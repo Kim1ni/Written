@@ -57,4 +57,19 @@ interface QueueRepository {
      */
     suspend fun dequeue(chapters: List<PlayerChapter>)
 
+    /**
+     * Removes a single chapter from the queue
+     */
+    suspend fun dequeue(chapter: PlayerChapter)
+
+    /**
+     * Updates active position pointer to the given [chapter] in the existing queue
+     */
+    suspend fun selectQueueItem(chapter: PlayerChapter)
+
+    /**
+     * Swaps positions of two queue items
+     */
+    suspend fun swapItems(fromPosition: Int, toPosition: Int)
+
 }

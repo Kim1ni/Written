@@ -181,7 +181,7 @@ fun PlayerQueueScreen(
         queue = uiState.queue,
         currentChapterUid = uiState.playingChapter?.uid?.value,
         onChapterSelect = { chapter ->
-            viewModel.chapterPlayer.play(chapter)
+            viewModel.seekToChapter(chapter)
         },
         onCloseClick = onCloseClick,
         modifier = modifier

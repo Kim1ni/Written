@@ -122,4 +122,25 @@ abstract class QueueDao {
     """)
     abstract suspend fun getQueueItemAtPosition(pos: Int): QueueItemWithDetails?
 
+    @Query("""
+        SELECT position 
+        FROM queue_items 
+        WHERE chapterId = :chapterId 
+        LIMIT 1
+    """)
+    abstract suspend fun findPosition(chapterId: ChapterInfoId): Int?
+
+    @Transaction
+    open suspend fun swapPositions(fromPos: Int, toPos: Int) {
+        val itemA = getQueueItemAtPosition(fromPos)?.queueItem ?: return
+        val itemB = getQueueItemAtPosition(toPos)?.queueItem ?: return
+
+        deleteQueueItems(listOf(itemA.chapterId, itemB.chapterId))
+        insertQueueItems(
+            listOf(
+                itemA.copy(position = toPos),
+                itemB.copy(position = fromPos)
+            )
+        )
+    }
 }

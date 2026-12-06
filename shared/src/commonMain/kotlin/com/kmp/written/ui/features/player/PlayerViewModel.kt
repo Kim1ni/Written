@@ -123,6 +123,14 @@ class PlayerViewModel(
         chapterPlayer.onSeekingFinished(sentenceIndex)
     }
 
+    fun seekToChapter(chapter: PlayerChapter) {
+        chapterPlayer.seekToChapter(chapter)
+    }
+
+    fun swapQueueItems(fromPosition: Int, toPosition: Int) {
+        chapterPlayer.swapQueueItems(fromPosition, toPosition)
+    }
+
     fun toggleSpeed() {
         val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f, 0.75f)
         val currentSpeed = playerState.value.playbackSpeed

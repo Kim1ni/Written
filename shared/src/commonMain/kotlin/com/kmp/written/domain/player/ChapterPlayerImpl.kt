@@ -392,6 +392,28 @@ class ChapterPlayerImpl(
         )
     }
 
+    override fun seekToChapter(chapter: PlayerChapter) {
+        logger.i { "seekToChapter -> '${chapter.title}'" }
+        coroutineScope.launch {
+            queueRepository.selectQueueItem(chapter)
+            val duration = chapter.duration
+            val played = chapter.playedDuration
+            val resumeMs = if (played > Duration.ZERO && (duration == null || played < duration)) {
+                played.inWholeMilliseconds
+            } else {
+                0L
+            }
+            startChapter(chapter, positionMs = resumeMs)
+        }
+    }
+
+    override fun swapQueueItems(fromPosition: Int, toPosition: Int) {
+        logger.i { "swapQueueItems -> from $fromPosition to $toPosition" }
+        coroutineScope.launch {
+            queueRepository.swapItems(fromPosition, toPosition)
+        }
+    }
+
     override fun setVoice(voiceInfo: VoiceInfo) {
         logger.i { "setVoice -> '${voiceInfo.name}' (${voiceInfo.id.value})" }
         coroutineScope.launch {

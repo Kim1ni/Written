@@ -1,11 +1,15 @@
 package com.kmp.written.data.database.daos
 
 import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import com.kmp.written.data.database.entities.BookTagCrossRef
 import com.kmp.written.data.database.entities.BookWithDetails
 import com.kmp.written.data.database.entities.Tag
+import com.kmp.written.domain.models.BookInfoId
 import com.kmp.written.domain.models.TagInfoId
 import kotlinx.coroutines.flow.Flow
 
@@ -20,7 +24,12 @@ abstract class TagDao {
     abstract fun tags(): Flow<List<Tag>>
 
 
-    @Query("SELECT * FROM tags WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
+    @Query("""
+        SELECT * 
+        FROM tags 
+        WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name)) 
+        LIMIT 1
+    """)
     abstract suspend fun tagByName(name: String): Tag?
 
     @Transaction
@@ -37,11 +46,14 @@ abstract class TagDao {
     @Upsert
     abstract suspend fun upsertTag(tag: Tag)
 
-    @androidx.room3.Insert(onConflict = androidx.room3.OnConflictStrategy.IGNORE)
-    abstract suspend fun addTagToBook(crossRef: com.kmp.written.data.database.entities.BookTagCrossRef)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun addTagToBook(crossRef: BookTagCrossRef)
 
-    @Query("DELETE FROM book_tags WHERE bookId = :bookId AND tagId = :tagId")
-    abstract suspend fun removeTagFromBook(bookId: com.kmp.written.domain.models.BookInfoId, tagId: TagInfoId)
+    @Query("""
+        DELETE FROM book_tags 
+        WHERE bookId = :bookId AND tagId = :tagId
+    """)
+    abstract suspend fun removeTagFromBook(bookId: BookInfoId, tagId: TagInfoId)
 
     @Query("""
         DELETE FROM tags
