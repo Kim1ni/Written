@@ -28,7 +28,7 @@ import written.shared.generated.resources.Res
 import java.io.File
 import java.util.zip.ZipInputStream
 
-class TrialTtsEngine(
+class AndroidTtsEngine(
     private val settingsRepository: SettingsRepository,
     private val voiceRepository: VoiceRepository
 ) : TtsEngine {
