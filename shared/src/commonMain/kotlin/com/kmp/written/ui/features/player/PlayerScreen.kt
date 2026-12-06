@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,8 +62,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.kmp.written.domain.player.models.ChapterPlayerState
-import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.ui.components.BookImage
 import com.kmp.written.ui.components.Loading
 import com.kmp.written.ui.components.models.ActionItem
@@ -209,7 +206,7 @@ fun VoiceSelectionScreen(
     )
 }
 
-@OptIn(ExperimentalGridApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalGridApi::class)
 @Composable
 fun PlayerScreenContent(
     uiState: PlayerUiState,

@@ -4,12 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kmp.written.domain.models.BookInfo
 import com.kmp.written.domain.models.BookInfoId
-import com.kmp.written.domain.models.ChapterInfo
+import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.models.CollectionInfo
 import com.kmp.written.domain.models.CollectionInfoId
 import com.kmp.written.domain.player.ChapterPlayer
 import com.kmp.written.domain.player.models.PlayerChapter
 import com.kmp.written.domain.repositories.BookRepository
+import com.kmp.written.domain.repositories.ChapterRepository
 import com.kmp.written.domain.repositories.CollectionRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ data class CollectionDetailsUiState(
 class CollectionDetailsViewModel(
     private val collectionRepository: CollectionRepository,
     private val bookRepository: BookRepository,
+    private val chapterRepository: ChapterRepository,
     private val chapterPlayer: ChapterPlayer
 ) : ViewModel() {
 
@@ -63,14 +65,26 @@ class CollectionDetailsViewModel(
         }
     }
 
-    fun playAll(): Pair<BookInfo, ChapterInfo>? {
-        val collection = uiState.value.collection ?: return null
-        val firstBook = collection.books.firstOrNull() ?: return null
-        val firstChapter = firstBook.lastPlayedChapter ?: return null
+    fun playAll(onReadyToNavigate: (BookInfoId, ChapterInfoId) -> Unit) {
+        val collection = uiState.value.collection ?: return
+        val books = collection.books
+        if (books.isEmpty()) return
 
-        val targetPlayerChapter = PlayerChapter(firstBook, firstChapter)
-        chapterPlayer.play(targetPlayerChapter)
-        return firstBook to firstChapter
+        viewModelScope.launch {
+            val allPlayerChapters = mutableListOf<PlayerChapter>()
+            for (book in books) {
+                val chapters = chapterRepository.chaptersFrom(book.id, 0)
+                for (chapterInfo in chapters) {
+                    allPlayerChapters.add(PlayerChapter(book, chapterInfo))
+                }
+            }
+
+            if (allPlayerChapters.isNotEmpty()) {
+                val firstChapter = allPlayerChapters.first()
+                chapterPlayer.play(allPlayerChapters)
+                onReadyToNavigate(firstChapter.bookId, firstChapter.uid)
+            }
+        }
     }
 
     fun deleteCollection(onDeleted: () -> Unit) {

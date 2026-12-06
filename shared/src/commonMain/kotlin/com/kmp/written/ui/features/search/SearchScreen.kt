@@ -203,7 +203,7 @@ fun SearchScreenContent(
                         ) {
                             Text(
                                 text = "Search Results (${uiState.searchResults.size})",
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }

@@ -54,10 +54,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -162,6 +166,67 @@ fun ChapterTextView(
     LaunchedEffect(isDragged) { if (isDragged) detached = true }
     LaunchedEffect(isPlaying) { if (isPlaying) detached = false }
 
+    var showEndCountdown by remember(currentChapterIndex) { mutableStateOf(false) }
+    LaunchedEffect(playerState.isChapterCompleted, progressFraction, isPlaying) {
+        if ((playerState.isChapterCompleted || progressFraction >= 0.999f) && !isPlaying && currentChapterIndex < totalChapters - 1) {
+            showEndCountdown = true
+        }
+    }
+
+    var dragDeltaY by remember { mutableFloatStateOf(0f) }
+    val isAtTop = remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }
+    }
+    val isAtBottom = remember {
+        derivedStateOf {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            visible.isNotEmpty() && visible.last().index == sentences.lastIndex
+        }
+    }
+
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    if (isAtTop.value && available.y > 0f) {
+                        dragDeltaY = (dragDeltaY + available.y).coerceAtMost(350f)
+                    } else if (isAtBottom.value && available.y < 0f) {
+                        dragDeltaY = (dragDeltaY + available.y).coerceAtLeast(-350f)
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    val topPullFraction = if (isAtTop.value && dragDeltaY > 0f) {
+        (dragDeltaY / 300f).coerceIn(0f, 1f)
+    } else 0f
+
+    val bottomPullFraction = if (isAtBottom.value && dragDeltaY < 0f) {
+        (-dragDeltaY / 300f).coerceIn(0f, 1f)
+    } else 0f
+
+    val topArrowRotation = 0f - (90f * topPullFraction)
+    val bottomArrowRotation = 180f - (90f * bottomPullFraction)
+
+    LaunchedEffect(isDragged) {
+        if (!isDragged) {
+            if (topPullFraction >= 0.8f && currentChapterIndex > 0) {
+                playerControlActions.onPrevious()
+            } else if (bottomPullFraction >= 0.8f && currentChapterIndex < totalChapters - 1) {
+                playerControlActions.onNext()
+            }
+            dragDeltaY = 0f
+        }
+    }
+
     val isScrolling = detached && listState.isScrollInProgress
     val showChrome = !isPlaying || ((isTouched || isHovered) && !isScrolling)
     val chromeAlpha by animateFloatAsState(
@@ -234,6 +299,7 @@ fun ChapterTextView(
                     .fillMaxHeight()
                     .widthIn(max = ColumnMaxWidth)
                     .align(Alignment.Center)
+                    .nestedScroll(nestedScrollConnection)
                     .fadingEdges(scrollableState = listState, orientation = Orientation.Vertical, length = 64.dp)
                     .onKeyboardScroll(listState, Orientation.Vertical)
             ) {
@@ -313,16 +379,23 @@ fun ChapterTextView(
         }
 
         // Previous / next chapter tabs on the screen edges
-        val previousChapter = playerState.queue.getOrNull(currentChapterIndex - 1)
-        val nextChapter = playerState.queue.getOrNull(currentChapterIndex + 1)
+        val currentQueueIndex = remember(playerState.currentChapter, playerState.queue) {
+            val chapter = playerState.currentChapter
+            if (chapter != null) {
+                playerState.queue.indexOfFirst { it.uid == chapter.uid }.takeIf { it != -1 } ?: chapter.index
+            } else 0
+        }
+
+        val previousChapter = playerState.queue.getOrNull(currentQueueIndex - 1)
+        val nextChapter = playerState.queue.getOrNull(currentQueueIndex + 1)
 
         val previousLabel = previousChapter?.title?.takeIf { it.isNotBlank() }?.let { "Prev · $it" }
-            ?: "Prev · Chapter $currentChapterIndex"
+            ?: "Prev · Chapter $currentQueueIndex"
         val nextLabel = nextChapter?.title?.takeIf { it.isNotBlank() }?.let { "Next · $it" }
-            ?: "Next · Chapter ${currentChapterIndex + 2}"
+            ?: "Next · Chapter ${currentQueueIndex + 2}"
 
         AnimatedVisibility(
-            visible = showChrome && currentChapterIndex > 0,
+            visible = showChrome && previousChapter != null,
             enter = fadeIn() + slideInHorizontally(initialOffsetX = { -it }),
             exit = fadeOut() + slideOutHorizontally(targetOffsetX = { -it }),
             modifier = Modifier.align(Alignment.CenterStart),
@@ -336,7 +409,7 @@ fun ChapterTextView(
             )
         }
         AnimatedVisibility(
-            visible = showChrome && currentChapterIndex < totalChapters - 1,
+            visible = showChrome && nextChapter != null,
             enter = fadeIn() + slideInHorizontally(initialOffsetX = { it }),
             exit = fadeOut() + slideOutHorizontally(targetOffsetX = { it }),
             modifier = Modifier.align(Alignment.CenterEnd),
@@ -350,9 +423,45 @@ fun ChapterTextView(
             )
         }
 
+        // Top Drag-to-Navigate Indicator (Previous Chapter)
+        AnimatedVisibility(
+            visible = topPullFraction > 0.05f && currentChapterIndex > 0,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 80.dp)
+        ) {
+            DragNavigateIndicator(
+                rotationDegrees = topArrowRotation,
+                label = if (topPullFraction >= 0.85f) "Release for Previous Chapter" else "Pull for Previous Chapter",
+                surfaceColor = hudSurfaceColor,
+                contentColor = hudContentColor
+            )
+        }
+
+        // Bottom Drag-to-Navigate Indicator (Next Chapter)
+        AnimatedVisibility(
+            visible = bottomPullFraction > 0.05f && currentChapterIndex < totalChapters - 1,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(bottom = 160.dp)
+        ) {
+            DragNavigateIndicator(
+                rotationDegrees = bottomArrowRotation,
+                label = if (bottomPullFraction >= 0.85f) "Release for Next Chapter" else "Pull for Next Chapter",
+                surfaceColor = hudSurfaceColor,
+                contentColor = hudContentColor
+            )
+        }
+
         // Shown only after the user scrolls away from the current sentence
         AnimatedVisibility(
-            visible = detached && currentDirection != 0,
+            visible = detached && currentDirection != 0 && topPullFraction <= 0.05f && bottomPullFraction <= 0.05f,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -421,6 +530,61 @@ fun ChapterTextView(
                 },
             )
             // TODO: "Swipe up: where you are" sheet (opens the queue)
+        }
+
+        if (showEndCountdown) {
+            val nextChapter = playerState.queue.getOrNull(currentQueueIndex + 1)
+            ChapterEndCountdownOverlay(
+                finishedChapterTitle = playerState.currentChapter?.title.orEmpty(),
+                currentChapterIndex = currentQueueIndex,
+                totalChapters = totalChapters,
+                nextChapterTitle = nextChapter?.title?.ifBlank { "Chapter ${currentQueueIndex + 2}" } ?: "Chapter ${currentQueueIndex + 2}",
+                nextChapterSubtitle = nextChapter?.bookName.orEmpty(),
+                onStartNext = {
+                    showEndCountdown = false
+                    playerControlActions.onNext()
+                },
+                onStopHere = {
+                    showEndCountdown = false
+                    playerControlActions.onPausePress()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DragNavigateIndicator(
+    rotationDegrees: Float,
+    label: String,
+    surfaceColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = surfaceColor,
+        contentColor = contentColor,
+        shadowElevation = HudElevation,
+        modifier = modifier.height(HudButtonHeight)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_arrow_upward),
+                contentDescription = label,
+                modifier = Modifier
+                    .size(18.dp)
+                    .graphicsLayer { rotationZ = rotationDegrees }
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

@@ -16,4 +16,7 @@ data class ChapterPlayerState(
     val currentSentenceIndex: Int = 0,
     val currentChapterIndex: Int = 0,
     val totalChaptersInBook: Int = 1,
-)
+) {
+    val isChapterCompleted: Boolean
+        get() = totalDuration > Duration.ZERO && (timeElapsed >= totalDuration || (sentences.isNotEmpty() && currentSentenceIndex >= sentences.lastIndex))
+}

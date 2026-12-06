@@ -91,8 +91,8 @@ class ChapterPlayerImpl(
                 settings,
                 sentenceInfo
             ) { currentChapter, queue, isPlaying, isSeeking, timeElapsed, totalDuration, settingsPair, sentencePair ->
-                val (playbackSpeed, selectedVoice) = settingsPair
-                val (sentences, sentenceIndex) = sentencePair
+                val [playbackSpeed, selectedVoice] = settingsPair
+                val [sentences, sentenceIndex] = sentencePair
 
                 val effectiveTimeElapsed = if (isPlaying || isSeeking || timeElapsed > Duration.ZERO) {
                     timeElapsed
@@ -106,6 +106,10 @@ class ChapterPlayerImpl(
                     currentChapter?.duration ?: Duration.ZERO
                 }
 
+                val activeQueueIndex = if (currentChapter != null) {
+                    queue.indexOfFirst { it.uid == currentChapter.uid }.takeIf { it != -1 } ?: currentChapter.index
+                } else 0
+
                 ChapterPlayerState(
                     currentChapter = currentChapter,
                     queue = queue,
@@ -117,7 +121,7 @@ class ChapterPlayerImpl(
                     playbackSpeed = playbackSpeed,
                     sentences = sentences,
                     currentSentenceIndex = sentenceIndex,
-                    currentChapterIndex = currentChapter?.index ?: 0,
+                    currentChapterIndex = activeQueueIndex,
                     totalChaptersInBook = queue.size.coerceAtLeast(1)
                 )
             }.catch { error ->
@@ -177,8 +181,7 @@ class ChapterPlayerImpl(
                     persistProgressThrottled(chapter.uid, sentenceIndex, pos, totalMs)
                 },
                 onFinished = {
-                    logger.i { "Playback finished for '${chapter.title}'. Advancing..." }
-                    next()
+                    logger.i { "Playback finished for '${chapter.title}'." }
                 },
                 onError = { error ->
                     logger.e(error) { "Playback failed for '${chapter.title}'" }

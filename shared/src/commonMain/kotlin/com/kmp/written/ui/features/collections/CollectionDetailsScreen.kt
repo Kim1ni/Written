@@ -105,9 +105,8 @@ fun CollectionDetailsScreen(
                 onBackClick = onBackClick,
                 onBookClick = onBookClick,
                 onPlayAllClick = {
-                    val result = viewModel.playAll()
-                    if (result != null) {
-                        onNavigateToPlayer(result.first.id, result.second.id)
+                    viewModel.playAll { bookId, chapterId ->
+                        onNavigateToPlayer(bookId, chapterId)
                     }
                 },
                 onAddBooksClick = viewModel::onOpenAddBooksDialog,
