@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,14 +53,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -70,7 +64,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,6 +80,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.kmp.written.domain.player.models.ChapterPlayerState
+import com.kmp.written.ui.components.modifiers.TorchState
 import com.kmp.written.ui.components.modifiers.fadingEdges
 import com.kmp.written.ui.components.modifiers.onKeyboardPlayback
 import com.kmp.written.ui.components.modifiers.onKeyboardScroll
@@ -94,7 +88,6 @@ import com.kmp.written.ui.components.modifiers.rememberTorchState
 import com.kmp.written.ui.components.modifiers.torchLight
 import com.kmp.written.ui.components.modifiers.verticalText
 import com.kmp.written.ui.features.player.PlayerControlActions
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import written.shared.generated.resources.Res
 import written.shared.generated.resources.ic_arrow_back
@@ -105,14 +98,11 @@ import written.shared.generated.resources.ic_play
 import written.shared.generated.resources.ic_record_voice_order
 import kotlin.math.abs
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
-private val ChromeHideDelay = 2600.milliseconds
 private val ColumnMaxWidth = 720.dp // reading column and bottom controls share this width
 private val HudElevation = 4.dp
 private val HudButtonHeight = ButtonDefaults.MediumContainerHeight
 
-private val TorchRoomDark = Color(0xFF050301)
 private val TorchHudSurface = Color(0xFF231F1A)
 private val TorchHudContent = Color(0xFFE8E0D5)
 private val TorchTabSurface = Color(0xFF3A3122)
@@ -132,134 +122,57 @@ fun ChapterTextView(
     val sentences = playerState.sentences
     val currentSentenceIndex = playerState.currentSentenceIndex
     val isPlaying = playerState.isPlaying
-    val currentChapterIndex = playerState.currentChapterIndex
-    val totalChapters = playerState.totalChaptersInBook.coerceAtLeast(1)
-    val progressFraction = if (playerState.totalDuration > Duration.ZERO) {
-        (playerState.timeElapsed / playerState.totalDuration).toFloat().coerceIn(0f, 1f)
-    } else 0f
 
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
-        onBackCompleted = onBackClick
+        onBackCompleted = onBackClick,
     )
 
     val listState = rememberLazyListState()
     val density = LocalDensity.current
 
-    // ---- Interaction state -------------------------------------------------------------
-    // Any touch reveals the controls for a moment (only matters while playing).
     var touchCount by remember { mutableIntStateOf(0) }
-    var isTouched by remember { mutableStateOf(false) }
-    LaunchedEffect(touchCount) {
-        if (touchCount == 0) return@LaunchedEffect
-        isTouched = true
-        delay(ChromeHideDelay)
-        isTouched = false
-    }
-
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
-    // "detached" = the user scrolled away, so stop auto-following the current sentence.
-    var detached by remember { mutableStateOf(false) }
     val isDragged by listState.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(isDragged) { if (isDragged) detached = true }
-    LaunchedEffect(isPlaying) { if (isPlaying) detached = false }
-
-    var showEndCountdown by remember(currentChapterIndex) { mutableStateOf(false) }
-    LaunchedEffect(playerState.isChapterCompleted, progressFraction, isPlaying) {
-        if ((playerState.isChapterCompleted || progressFraction >= 0.999f) && !isPlaying && currentChapterIndex < totalChapters - 1) {
-            showEndCountdown = true
-        }
-    }
-
-    var dragDeltaY by remember { mutableFloatStateOf(0f) }
-    val isAtTop = remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
-        }
-    }
-    val isAtBottom = remember {
-        derivedStateOf {
-            val visible = listState.layoutInfo.visibleItemsInfo
-            visible.isNotEmpty() && visible.last().index == sentences.lastIndex
-        }
-    }
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (source == NestedScrollSource.UserInput) {
-                    if (isAtTop.value && available.y > 0f) {
-                        dragDeltaY = (dragDeltaY + available.y).coerceAtMost(350f)
-                    } else if (isAtBottom.value && available.y < 0f) {
-                        dragDeltaY = (dragDeltaY + available.y).coerceAtLeast(-350f)
-                    }
-                }
-                return Offset.Zero
-            }
-        }
-    }
-
-    val topPullFraction = if (isAtTop.value && dragDeltaY > 0f) {
-        (dragDeltaY / 300f).coerceIn(0f, 1f)
-    } else 0f
-
-    val bottomPullFraction = if (isAtBottom.value && dragDeltaY < 0f) {
-        (-dragDeltaY / 300f).coerceIn(0f, 1f)
-    } else 0f
-
-    val topArrowRotation = 0f - (90f * topPullFraction)
-    val bottomArrowRotation = 180f - (90f * bottomPullFraction)
-
-    LaunchedEffect(isDragged) {
-        if (!isDragged) {
-            if (topPullFraction >= 0.8f && currentChapterIndex > 0) {
-                playerControlActions.onPrevious()
-            } else if (bottomPullFraction >= 0.8f && currentChapterIndex < totalChapters - 1) {
-                playerControlActions.onNext()
-            }
-            dragDeltaY = 0f
-        }
-    }
-
-    val isScrolling = detached && listState.isScrollInProgress
-    val showChrome = !isPlaying || ((isTouched || isHovered) && !isScrolling)
-    val chromeAlpha by animateFloatAsState(
-        targetValue = if (showChrome) 1f else 0f,
-        label = "chromeAlpha"
-    )
-    val progressAlpha by animateFloatAsState(
-        when {
-            isPlaying && isScrolling -> 0f
-            isPlaying && !isTouched -> 0.45f
-            else -> 1f
-        },
-        label = "progressAlpha"
-    )
-
-    // Follow the current sentence unless the user has scrolled away.
-    LaunchedEffect(currentSentenceIndex, detached) {
-        if (!detached && currentSentenceIndex in sentences.indices) {
-            val offsetPx = with(density) { -160.dp.roundToPx() }
-            listState.animateScrollToItemExpressive(currentSentenceIndex, offsetPx)
-        }
-    }
-
-    // Where is the current sentence relative to what's on screen? (-1 above, 0 visible, 1 below)
+    val isScrolling = listState.isScrollInProgress
     val currentDirection by remember(currentSentenceIndex) {
         derivedStateOf { currentSentenceDirection(listState, currentSentenceIndex) }
     }
 
-    val torch = rememberTorchState(isPlaying = isPlaying, isSeeking = playerState.isSeeking) {
+    val currentQueueIndex = remember(playerState.currentChapter, playerState.queue) {
+        val chapter = playerState.currentChapter
+        if (chapter != null) {
+            playerState.queue.indexOfFirst { it.uid == chapter.uid }.takeIf { it != -1 } ?: chapter.index
+        } else 0
+    }
+    val hasNextChapter = playerState.queue.getOrNull(currentQueueIndex + 1) != null
+
+    val progressFraction = if (playerState.totalDuration > Duration.ZERO) {
+        (playerState.timeElapsed / playerState.totalDuration).toFloat().coerceIn(0f, 1f)
+    } else 0f
+    val isChapterCompleted = playerState.isChapterCompleted || progressFraction >= 0.999f
+
+    val readerState = rememberReaderState(
+        isPlaying = isPlaying,
+        isSeeking = playerState.isSeeking,
+        isCompleted = isChapterCompleted,
+        hasNextChapter = hasNextChapter,
+        isDragged = isDragged,
+        isScrolling = isScrolling,
+        scrollDirection = currentDirection,
+        isHovered = isHovered,
+        touchCount = touchCount,
+    )
+
+    val torch = rememberTorchState(
+        isRoomDark = readerState.isRoomDark,
+        isBulbFlickering = readerState.isBulbFlickering,
+    ) {
         torchTargetY(listState, currentSentenceIndex, density)
     }
 
-    // Torch-reactive HUD palette: smoothly shifts from light theme to warm dark charcoal.
     val roomMix = (torch.room * 0.9f).coerceIn(0f, 1f)
     val hudSurfaceColor = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, TorchHudSurface, roomMix)
     val hudContentColor = lerp(MaterialTheme.colorScheme.onSurface, TorchHudContent, roomMix)
@@ -268,7 +181,86 @@ fun ChapterTextView(
     val tabSurfaceColor = lerp(MaterialTheme.colorScheme.secondaryContainer, TorchTabSurface, roomMix)
     val tabContentColor = lerp(MaterialTheme.colorScheme.onSecondaryContainer, TorchTabContent, roomMix)
 
-    // ---- UI ----------------------------------------------------------------------------
+    val chromeAlpha by animateFloatAsState(
+        targetValue = if (readerState.showChrome) 1f else 0f,
+        label = "chromeAlpha",
+    )
+
+    val progressAlpha by animateFloatAsState(
+        targetValue = readerState.progressAlphaTarget,
+        label = "progressAlpha",
+    )
+
+    val palette = ReaderPalette(
+        hudSurfaceColor = hudSurfaceColor,
+        hudContentColor = hudContentColor,
+        hudTimeColor = hudTimeColor,
+        hudTrackColor = hudTrackColor,
+        tabSurfaceColor = tabSurfaceColor,
+        tabContentColor = tabContentColor,
+        chromeAlpha = chromeAlpha,
+        progressAlpha = progressAlpha,
+    )
+
+    // Follow the current sentence unless the state machine is in detached mode.
+    LaunchedEffect(currentSentenceIndex, readerState.isAutoScrollDetached) {
+        if (!readerState.isAutoScrollDetached && currentSentenceIndex in sentences.indices) {
+            val offsetPx = with(density) { -160.dp.roundToPx() }
+            listState.animateScrollToItemExpressive(currentSentenceIndex, offsetPx)
+        }
+    }
+
+    ChapterTextContent(
+        playerState = playerState,
+        playerControlActions = playerControlActions,
+        readerState = readerState,
+        torch = torch,
+        palette = palette,
+        listState = listState,
+        density = density,
+        interactionSource = interactionSource,
+        currentQueueIndex = currentQueueIndex,
+        progressFraction = progressFraction,
+        onTouch = { touchCount++ },
+        onSentenceClick = { index ->
+            readerState.onReattachSentence()
+            onSentenceClick(index)
+        },
+        onSpeedClick = onSpeedClick,
+        onVoiceClick = onVoiceClick,
+        onQueueClick = onQueueClick,
+        onBackClick = onBackClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun ChapterTextContent(
+    playerState: ChapterPlayerState,
+    playerControlActions: PlayerControlActions,
+    readerState: ReaderRoomStateMachine,
+    torch: TorchState,
+    palette: ReaderPalette,
+    listState: LazyListState,
+    density: Density,
+    interactionSource: MutableInteractionSource,
+    currentQueueIndex: Int,
+    progressFraction: Float,
+    onTouch: () -> Unit,
+    onSentenceClick: (Int) -> Unit,
+    onSpeedClick: () -> Unit,
+    onVoiceClick: () -> Unit,
+    onQueueClick: () -> Unit,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sentences = playerState.sentences
+    val currentSentenceIndex = playerState.currentSentenceIndex
+    val isPlaying = playerState.isPlaying
+    val currentChapterIndex = playerState.currentChapterIndex
+    val totalChapters = playerState.totalChaptersInBook.coerceAtLeast(1)
+    val showChrome = readerState.showChrome
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -277,9 +269,9 @@ fun ChapterTextView(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    touchCount++
+                    onTouch()
                 }
-            }
+            },
     ) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {}
 
@@ -289,7 +281,7 @@ fun ChapterTextView(
         Box(
             Modifier
                 .fillMaxSize()
-                .torchLight(torch) { width -> ((width - columnMaxWidthPx) / 2f).coerceAtLeast(0f) }
+                .torchLight(torch) { width -> ((width - columnMaxWidthPx) / 2f).coerceAtLeast(0f) },
         ) {
             LazyColumn(
                 state = listState,
@@ -299,9 +291,8 @@ fun ChapterTextView(
                     .fillMaxHeight()
                     .widthIn(max = ColumnMaxWidth)
                     .align(Alignment.Center)
-                    .nestedScroll(nestedScrollConnection)
-                    .fadingEdges(scrollableState = listState, orientation = Orientation.Vertical, length = 64.dp)
-                    .onKeyboardScroll(listState, Orientation.Vertical)
+                    .fadingEdges(scrollableState = listState, orientation = Orientation.Vertical, length = 120.dp)
+                    .onKeyboardScroll(listState, Orientation.Vertical),
             ) {
                 itemsIndexed(sentences) { index, text ->
                     SentenceItem(
@@ -309,55 +300,11 @@ fun ChapterTextView(
                         isCurrent = index == currentSentenceIndex,
                         isPast = index < currentSentenceIndex,
                         isPlaying = isPlaying,
-                        onClick = {
-                            detached = false
-                            onSentenceClick(index)
-                        },
+                        onClick = { onSentenceClick(index) },
                     )
                 }
             }
         }
-
-        val background = MaterialTheme.colorScheme.background
-
-        // Top scrim: melts scrolling text cleanly behind the floating header.
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(96.dp)
-                .drawBehind {
-                    if (chromeAlpha > 0f) {
-                        val edge = lerp(background, TorchRoomDark, roomMix)
-                        drawRect(
-                            Brush.verticalGradient(
-                                0.0f to edge.copy(alpha = chromeAlpha),
-                                0.55f to edge.copy(alpha = 0.8f * chromeAlpha),
-                                1.0f to Color.Transparent,
-                            )
-                        )
-                    }
-                }
-        )
-
-        // Bottom scrim: fades text out BEFORE it crosses the progress bar and controls.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(210.dp)
-                .drawBehind {
-                    val edge = lerp(background, TorchRoomDark, roomMix)
-                    drawRect(
-                        Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.42f to edge.copy(alpha = 0.85f),
-                            0.72f to edge,
-                            1.0f to edge,
-                        )
-                    )
-                }
-        )
 
         // Header
         AnimatedVisibility(
@@ -371,19 +318,11 @@ fun ChapterTextView(
             TopBar(
                 chapterTitle = playerState.currentChapter?.title.orEmpty(),
                 chapterCount = "${currentChapterIndex + 1} / $totalChapters",
-                surfaceColor = hudSurfaceColor,
-                contentColor = hudContentColor,
+                surfaceColor = palette.hudSurfaceColor,
+                contentColor = palette.hudContentColor,
                 onBackClick = onBackClick,
                 onQueueClick = onQueueClick,
             )
-        }
-
-        // Previous / next chapter tabs on the screen edges
-        val currentQueueIndex = remember(playerState.currentChapter, playerState.queue) {
-            val chapter = playerState.currentChapter
-            if (chapter != null) {
-                playerState.queue.indexOfFirst { it.uid == chapter.uid }.takeIf { it != -1 } ?: chapter.index
-            } else 0
         }
 
         val previousChapter = playerState.queue.getOrNull(currentQueueIndex - 1)
@@ -403,8 +342,8 @@ fun ChapterTextView(
             ChapterEdgeTab(
                 label = previousLabel,
                 onLeftEdge = true,
-                containerColor = tabSurfaceColor,
-                contentColor = tabContentColor,
+                containerColor = palette.tabSurfaceColor,
+                contentColor = palette.tabContentColor,
                 onClick = playerControlActions.onPrevious,
             )
         }
@@ -417,51 +356,15 @@ fun ChapterTextView(
             ChapterEdgeTab(
                 label = nextLabel,
                 onLeftEdge = false,
-                containerColor = tabSurfaceColor,
-                contentColor = tabContentColor,
+                containerColor = palette.tabSurfaceColor,
+                contentColor = palette.tabContentColor,
                 onClick = playerControlActions.onNext,
-            )
-        }
-
-        // Top Drag-to-Navigate Indicator (Previous Chapter)
-        AnimatedVisibility(
-            visible = topPullFraction > 0.05f && currentChapterIndex > 0,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 80.dp)
-        ) {
-            DragNavigateIndicator(
-                rotationDegrees = topArrowRotation,
-                label = if (topPullFraction >= 0.85f) "Release for Previous Chapter" else "Pull for Previous Chapter",
-                surfaceColor = hudSurfaceColor,
-                contentColor = hudContentColor
-            )
-        }
-
-        // Bottom Drag-to-Navigate Indicator (Next Chapter)
-        AnimatedVisibility(
-            visible = bottomPullFraction > 0.05f && currentChapterIndex < totalChapters - 1,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = 160.dp)
-        ) {
-            DragNavigateIndicator(
-                rotationDegrees = bottomArrowRotation,
-                label = if (bottomPullFraction >= 0.85f) "Release for Next Chapter" else "Pull for Next Chapter",
-                surfaceColor = hudSurfaceColor,
-                contentColor = hudContentColor
             )
         }
 
         // Shown only after the user scrolls away from the current sentence
         AnimatedVisibility(
-            visible = detached && currentDirection != 0 && topPullFraction <= 0.05f && bottomPullFraction <= 0.05f,
+            visible = readerState.showReturnPill && readerState.scrollDirection != 0,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -469,50 +372,52 @@ fun ChapterTextView(
                 .padding(bottom = 150.dp),
         ) {
             Surface(
-                onClick = { detached = false },
+                onClick = { readerState.onReattachSentence() },
                 shape = RoundedCornerShape(50),
-                color = hudSurfaceColor,
-                contentColor = hudContentColor,
+                color = palette.hudSurfaceColor,
+                contentColor = palette.hudContentColor,
                 shadowElevation = HudElevation,
-                modifier = Modifier.height(HudButtonHeight)
+                modifier = Modifier.height(HudButtonHeight),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 ) {
-                    val isAbove = currentDirection < 0
+                    val isAbove = readerState.scrollDirection < 0
                     Icon(
-                        painter = painterResource(if (isAbove) Res.drawable.ic_arrow_upward else Res.drawable.ic_arrow_downward),
+                        painter = painterResource(
+                            if (isAbove) Res.drawable.ic_arrow_upward else Res.drawable.ic_arrow_downward,
+                        ),
                         contentDescription = if (isAbove) "Current sentence above" else "Current sentence below",
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Current sentence",
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
                     )
                 }
             }
         }
 
-        // Bottom: progress + controls
+        // Bottom: progress dims independently; play/pause remains accessible during playback.
         Column(
             modifier = Modifier
                 .widthIn(max = ColumnMaxWidth)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 16.dp, vertical = 16.dp)
-                .align(Alignment.BottomCenter)
+                .align(Alignment.BottomCenter),
         ) {
             ProgressBlock(
                 fraction = progressFraction,
                 elapsed = playerState.timeElapsed,
                 total = playerState.totalDuration,
-                trackColor = hudTrackColor,
-                timeColor = hudTimeColor,
+                trackColor = palette.hudTrackColor,
+                timeColor = palette.hudTimeColor,
                 isPlaying = isPlaying,
-                modifier = Modifier.alpha(progressAlpha),
+                modifier = Modifier.alpha(palette.progressAlpha),
             )
             Spacer(Modifier.height(12.dp))
             ControlsRow(
@@ -520,70 +425,32 @@ fun ChapterTextView(
                 speedText = "${playerState.playbackSpeed.toCleanString()}x",
                 isPlaying = isPlaying,
                 isSeeking = playerState.isSeeking,
-                showSecondary = showChrome, // voice + speed hide while playing
-                surfaceColor = hudSurfaceColor,
-                contentColor = hudContentColor,
+                showSecondary = showChrome,
+                surfaceColor = palette.hudSurfaceColor,
+                contentColor = palette.hudContentColor,
                 onVoiceClick = onVoiceClick,
                 onSpeedClick = onSpeedClick,
                 onPlayPauseClick = {
                     if (isPlaying) playerControlActions.onPausePress() else playerControlActions.onPlayPress()
                 },
             )
-            // TODO: "Swipe up: where you are" sheet (opens the queue)
         }
 
-        if (showEndCountdown) {
-            val nextChapter = playerState.queue.getOrNull(currentQueueIndex + 1)
+        if (readerState.showEndCountdown && nextChapter != null) {
             ChapterEndCountdownOverlay(
                 finishedChapterTitle = playerState.currentChapter?.title.orEmpty(),
                 currentChapterIndex = currentQueueIndex,
                 totalChapters = totalChapters,
-                nextChapterTitle = nextChapter?.title?.ifBlank { "Chapter ${currentQueueIndex + 2}" } ?: "Chapter ${currentQueueIndex + 2}",
-                nextChapterSubtitle = nextChapter?.bookName.orEmpty(),
+                nextChapterTitle = nextChapter.title.ifBlank { "Chapter ${currentQueueIndex + 2}" },
+                nextChapterSubtitle = nextChapter.bookName,
                 onStartNext = {
-                    showEndCountdown = false
+                    readerState.onDismissCountdown()
                     playerControlActions.onNext()
                 },
                 onStopHere = {
-                    showEndCountdown = false
+                    readerState.onDismissCountdown()
                     playerControlActions.onPausePress()
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun DragNavigateIndicator(
-    rotationDegrees: Float,
-    label: String,
-    surfaceColor: Color,
-    contentColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = surfaceColor,
-        contentColor = contentColor,
-        shadowElevation = HudElevation,
-        modifier = modifier.height(HudButtonHeight)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        ) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_arrow_upward),
-                contentDescription = label,
-                modifier = Modifier
-                    .size(18.dp)
-                    .graphicsLayer { rotationZ = rotationDegrees }
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                },
             )
         }
     }
@@ -597,48 +464,41 @@ private fun SentenceItem(
     isPlaying: Boolean,
     onClick: () -> Unit,
 ) {
-    // When paused every sentence looks the same. When playing, the current one stands out.
     val emphasized = isPlaying && isCurrent
     val dimmed = isPlaying && !isCurrent
     val motionScheme = MaterialTheme.motionScheme
 
     val dimmingTransition = updateTransition(
         targetState = dimmed,
-        label = "dimmingTransition"
+        label = "dimmingTransition",
     )
 
     val dimmedAlphaTarget = if (isPast) 0.45f else 0.85f
 
-    /**
-     * Attributes of an item in the sentence list
-     */
     val alpha by dimmingTransition.animateFloat(
         transitionSpec = { motionScheme.defaultEffectsSpec() },
-        label = "sentenceAlpha"
+        label = "sentenceAlpha",
     ) { isDimmed ->
         if (isDimmed) dimmedAlphaTarget else 1f
     }
     val scale by dimmingTransition.animateFloat(
         transitionSpec = { motionScheme.defaultSpatialSpec() },
-        label = "sentenceScale"
+        label = "sentenceScale",
     ) { isDimmed ->
         if (isDimmed) 0.92f else 1f
     }
     val color by dimmingTransition.animateColor(
         transitionSpec = { motionScheme.defaultEffectsSpec() },
-        label = "sentenceColor"
+        label = "sentenceColor",
     ) { isDimmed ->
         if (isDimmed) MaterialTheme.colorScheme.onSurfaceVariant
         else MaterialTheme.colorScheme.onBackground
     }
 
-    /**
-     * Paused: A slim strip in the left gutter marking the current sentence
-     */
     val markerAlpha by animateFloatAsState(
         targetValue = if (!isPlaying && isCurrent) 1f else 0f,
         animationSpec = motionScheme.fastEffectsSpec(),
-        label = "sentenceMarker"
+        label = "sentenceMarker",
     )
     val markerColor = MaterialTheme.colorScheme.primary
 
@@ -667,7 +527,7 @@ private fun SentenceItem(
             }
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp)
+            .padding(vertical = 4.dp),
     )
 }
 
@@ -684,7 +544,7 @@ private fun TopBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
             onClick = onBackClick,
@@ -692,13 +552,13 @@ private fun TopBar(
             shadowElevation = HudElevation,
             color = surfaceColor,
             contentColor = contentColor,
-            modifier = Modifier.size(HudButtonHeight)
+            modifier = Modifier.size(HudButtonHeight),
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Icon(
                     painter = painterResource(Res.drawable.ic_arrow_back),
                     contentDescription = "Back",
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -712,7 +572,7 @@ private fun TopBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
         )
 
         Surface(
@@ -721,11 +581,11 @@ private fun TopBar(
             shadowElevation = HudElevation,
             color = surfaceColor,
             contentColor = contentColor,
-            modifier = Modifier.height(HudButtonHeight)
+            modifier = Modifier.height(HudButtonHeight),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier.padding(horizontal = 16.dp),
             ) {
                 Text(
                     text = chapterCount,
@@ -737,7 +597,6 @@ private fun TopBar(
     }
 }
 
-/** Vertical tab hugging a screen edge. Only the corners facing the content are rounded. */
 @Composable
 private fun ChapterEdgeTab(
     label: String,
@@ -759,11 +618,11 @@ private fun ChapterEdgeTab(
         shadowElevation = HudElevation,
         modifier = Modifier
             .width(36.dp)
-            .height(220.dp)
+            .height(220.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(vertical = 20.dp)
+            modifier = Modifier.padding(vertical = 20.dp),
         ) {
             Text(
                 text = label,
@@ -771,7 +630,7 @@ private fun ChapterEdgeTab(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.verticalText(clockwise = !onLeftEdge)
+                modifier = Modifier.verticalText(clockwise = !onLeftEdge),
             )
         }
     }
@@ -796,7 +655,7 @@ private fun ProgressBlock(
         )
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(elapsed.formatTime(), style = MaterialTheme.typography.labelSmall, color = timeColor)
             val remaining = (total - elapsed).coerceAtLeast(Duration.ZERO)
@@ -819,7 +678,6 @@ private fun ControlsRow(
     onPlayPauseClick: () -> Unit,
 ) {
     val secondaryAlpha by animateFloatAsState(if (showSecondary) 1f else 0f, label = "secondaryAlpha")
-    // Only dim the solo play button when the rest of the chrome is hidden during playback.
     val dim = if (isPlaying && !showSecondary) 0.75f else 1f
 
     Box(modifier = Modifier.fillMaxWidth()) {
@@ -829,7 +687,7 @@ private fun ControlsRow(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(end = 136.dp) // keeps long voice names from colliding with the play pill
+                .padding(end = 136.dp),
         ) {
             Surface(
                 onClick = onVoiceClick,
@@ -837,64 +695,74 @@ private fun ControlsRow(
                 color = surfaceColor,
                 contentColor = contentColor,
                 shadowElevation = HudElevation,
-                modifier = Modifier.height(HudButtonHeight)
+                modifier = Modifier.height(HudButtonHeight),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.ic_record_voice_order),
                         contentDescription = "Voice",
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = voiceName.ifBlank { "Voice" },
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
 
-        // Play/pause stays put and visible; the outer pill background & shadow fade together.
         Surface(
             shape = RoundedCornerShape(50),
             color = surfaceColor.copy(alpha = secondaryAlpha * dim),
             shadowElevation = (HudElevation.value * secondaryAlpha).dp,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .height(HudButtonHeight)
+                .height(HudButtonHeight),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
                 Surface(
                     onClick = onPlayPauseClick,
                     enabled = !isSeeking,
                     shape = CircleShape,
-                    color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer.copy(alpha = dim) else MaterialTheme.colorScheme.primary.copy(alpha = dim),
-                    contentColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = dim) else MaterialTheme.colorScheme.onPrimary.copy(alpha = dim),
+                    color = if (isPlaying) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = dim)
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = dim)
+                    },
+                    contentColor = if (isPlaying) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = dim)
+                    } else {
+                        MaterialTheme.colorScheme.onPrimary.copy(alpha = dim)
+                    },
                     shadowElevation = (HudElevation.value * (1f - secondaryAlpha)).dp,
-                    modifier = Modifier.size(HudButtonHeight - 8.dp)
+                    modifier = Modifier.size(HudButtonHeight - 8.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                         if (isSeeking) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
-                                color = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = dim) else MaterialTheme.colorScheme.onPrimary.copy(alpha = dim),
-                                strokeWidth = 2.5.dp
+                                color = if (isPlaying) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = dim)
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = dim)
+                                },
+                                strokeWidth = 2.5.dp,
                             )
                         } else {
                             Icon(
                                 painter = painterResource(if (isPlaying) Res.drawable.ic_pause else Res.drawable.ic_play),
                                 contentDescription = if (isPlaying) "Pause" else "Play",
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(24.dp),
                             )
                         }
                     }
                 }
-                // Always takes up its space (it only fades), so the play button never shifts.
                 Text(
                     text = speedText,
                     style = MaterialTheme.typography.labelLarge,
@@ -903,7 +771,7 @@ private fun ControlsRow(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .clickable(enabled = showSecondary, onClick = onSpeedClick)
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                 )
             }
         }
@@ -928,8 +796,6 @@ private fun torchTargetY(state: LazyListState, currentIndex: Int, density: Densi
     if (items.isEmpty()) return Float.NaN
 
     val viewportHeight = info.viewportSize.height.toFloat()
-    // Item offsets are measured from the start of the padded content, where the viewport
-    // starts at viewportStartOffset (= -top contentPadding). Subtract it to get real screen Y.
     fun center(item: LazyListItemInfo) = item.offset - info.viewportStartOffset + item.size / 2f
 
     val low = with(density) { 40.dp.toPx() }

@@ -54,22 +54,22 @@ class TorchState {
 /**
  * Behaviour lives here, drawing lives in [torchLight].
  *
- * @param isPlaying drives the room (the illuminator is controlled by isPlaying only).
- * @param isSeeking while true the torch stutters like a failing bulb.
+ * @param isRoomDark drives the room (the illuminator is controlled by isPlaying only).
+ * @param isBulbFlickering while true the torch stutters like a failing bulb.
  * @param rampMillis how long the lights take to go on/off. Keep it slow at night.
  * @param targetY polled every frame: where the beam should point, in viewport px,
  *                or Float.NaN when there is nothing to point at.
  */
 @Composable
 fun rememberTorchState(
-    isPlaying: Boolean,
-    isSeeking: Boolean,
+    isRoomDark: Boolean,
+    isBulbFlickering: Boolean,
     rampMillis: Float = 350f,
     targetY: () -> Float,
 ): TorchState {
     val state = remember { TorchState() }
-    val playing by rememberUpdatedState(isPlaying)
-    val seeking by rememberUpdatedState(isSeeking)
+    val darkRoom by rememberUpdatedState(isRoomDark)
+    val flickering by rememberUpdatedState(isBulbFlickering)
     val target by rememberUpdatedState(targetY)
 
     LaunchedEffect(state) {
@@ -77,19 +77,19 @@ fun rememberTorchState(
         var nextFlickerNanos = 0L
         while (true) {
             // Sleep (no frame callbacks at all) while paused and the room is fully lit.
-            snapshotFlow { playing || state.room > 0.002f }.first { it }
+            snapshotFlow { darkRoom || state.room > 0.002f }.first { it }
             var last = withFrameNanos { it }
-            while (playing || state.room > 0.002f) {
+            while (darkRoom || state.room > 0.002f) {
                 withFrameNanos { now ->
                     val dt = ((now - last) / 1_000_000f).coerceIn(0f, 50f)
                     last = now
 
                     // 1. room light
-                    val roomGoal = if (playing) 1f else 0f
+                    val roomGoal = if (darkRoom) 1f else 0f
                     state.room += (roomGoal - state.room) * (1f - exp(-dt / (rampMillis / 3f)))
 
                     // 2. brightness
-                    if (seeking) {
+                    if (flickering) {
                         if (now > nextFlickerNanos) {
                             flickerGoal = if (Random.nextFloat() < .45f) {
                                 .08f + Random.nextFloat() * .3f
@@ -103,7 +103,7 @@ fun rememberTorchState(
                         flickerGoal = .9f + .05f * sin(ms / 410f) +
                                 .03f * sin(ms / 137f + 2f) + .02f * sin(ms / 53f + 1f)
                     }
-                    val lumTau = if (seeking) 35f else 90f
+                    val lumTau = if (flickering) 35f else 90f
                     state.lum += (flickerGoal - state.lum) * (1f - exp(-dt / lumTau))
 
                     // 3. torch position (smoothed)
