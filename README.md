@@ -21,6 +21,8 @@ FYI: It was meant for fiction and storybooks mostly.
 
 <p align="center">
   <video src="assets/demo.mp4" width="700" controls></video>
+  <br>
+  <sub><i>🔊 Please unmute the video player above to hear the speech synthesis voiceover demo.</i></sub>
 </p>
 
 # Screenshots
