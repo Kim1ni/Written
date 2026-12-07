@@ -3,7 +3,7 @@ package com.kmp.written.di
 import androidx.media3.common.Player
 import com.kmp.written.AndroidAudioSink
 import com.kmp.written.AndroidSentenceSplitter
-import com.kmp.written.TrialTtsEngine
+import com.kmp.written.AndroidTtsEngine
 import com.kmp.written.WrittenSimpleBasePlayer
 import com.kmp.written.domain.player.audio.AudioSink
 import com.kmp.written.domain.player.pipeline.SentenceSplitter
@@ -20,7 +20,7 @@ actual val platformModule = module {
     single { getDatabaseBuilder(androidContext()) }
     single { getDataStore(androidContext()) }
 
-    singleOf(::TrialTtsEngine) { bind<TtsEngine>() }
+    singleOf(::AndroidTtsEngine) { bind<TtsEngine>() }
     singleOf(::AndroidAudioSink) { bind<AudioSink>() }
     singleOf(::AndroidSentenceSplitter) { bind<SentenceSplitter>() }
     singleOf(::WrittenSimpleBasePlayer) { bind<Player>() }
