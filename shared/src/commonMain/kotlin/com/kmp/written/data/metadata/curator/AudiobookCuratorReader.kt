@@ -59,7 +59,7 @@ class AudiobookCuratorReader(
     private val authorRepository: AuthorRepository,
     private val tagRepository: TagRepository,
     /** Steps are unbounded; wall-clock time is not. A hung import must end. */
-    private val timeout: Duration = 10.minutes,
+    private val timeout: Duration = 5.minutes, // Maximum reached for most docs I've tested
 ) : BookMetadataReader {
 
     private val logger = Logger.withTag("AudiobookCuratorReader")

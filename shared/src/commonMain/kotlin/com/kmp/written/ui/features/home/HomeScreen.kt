@@ -135,6 +135,7 @@ fun HomeScreen(
                 onTagSelect = viewModel::selectTag,
                 onBookClick = onBookClick,
                 onImportClick = { filePickerLauncher.launch() },
+                onCancelImportClick = viewModel::cancelImport,
                 modifier = modifier
             )
         }
@@ -147,6 +148,7 @@ fun HomeScreenContent(
     onTagSelect: (TagInfo) -> Unit,
     onBookClick: (BookInfo) -> Unit,
     onImportClick: () -> Unit,
+    onCancelImportClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -228,7 +230,7 @@ fun HomeScreenContent(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
                     ) {
                         CircularProgressIndicator(
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -240,6 +242,17 @@ fun HomeScreenContent(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium
                         )
+                        IconButton(
+                            onClick = onCancelImportClick,
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_close),
+                                contentDescription = "Cancel import",
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
 
@@ -494,6 +507,7 @@ private fun HomeScreenContentPreview() {
             onTagSelect = {},
             onBookClick = {},
             onImportClick = {},
+            onCancelImportClick = {},
         )
     }
 }

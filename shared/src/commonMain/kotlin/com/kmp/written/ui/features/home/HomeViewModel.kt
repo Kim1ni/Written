@@ -10,6 +10,8 @@ import com.kmp.written.domain.repositories.BookRepository
 import com.kmp.written.domain.repositories.TagRepository
 import com.kmp.written.domain.usecases.ImportBookUseCase
 import io.github.vinceglb.filekit.PlatformFile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,7 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var allBooksList: List<BookInfo> = emptyList()
+    private var importJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -47,7 +50,7 @@ class HomeViewModel(
                 tagRepository.tags()
             ) { books, recentBooks, tags ->
                 Triple(books, recentBooks, tags)
-            }.collect { (books, recentBooks, tags) ->
+            }.collect { [books, recentBooks, tags] ->
                 allBooksList = books
                 _uiState.update { current ->
                     val filteredBooks = filterBooks(allBooksList, recentBooks, current.selectedTag)
@@ -78,12 +81,15 @@ class HomeViewModel(
     }
 
     fun importBook(file: PlatformFile) {
-        viewModelScope.launch {
+        importJob?.cancel()
+        importJob = viewModelScope.launch {
             _uiState.update { it.copy(isImporting = true, importProgress = null, errorMessage = null) }
             try {
                 importBookUseCase.importBook(file)
             } catch (e: BookAlreadyExistsException) {
                 _uiState.update { it.copy(errorMessage = e.message ?: "This book has already been imported.") }
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 t.printStackTrace()
                 _uiState.update { it.copy(errorMessage = t.message ?: "Failed to import book.") }
@@ -91,6 +97,12 @@ class HomeViewModel(
                 _uiState.update { it.copy(isImporting = false, importProgress = null) }
             }
         }
+    }
+
+    fun cancelImport() {
+        importJob?.cancel()
+        importJob = null
+        _uiState.update { it.copy(isImporting = false, importProgress = null) }
     }
 
     fun dismissError() {
