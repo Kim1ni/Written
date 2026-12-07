@@ -9,7 +9,7 @@ LoudlyWritten is an attempt to 'make books worth reading'. Think of it as **doom
 
 Inspired by TikTok's dynamic highlighted-caption format, the current line lights up in real-time as it's spoken. If you constantly lose your place or struggle to keep track of which line you're on when reading, the active highlight serves as an effortless place marker for your eyes so you never lose your spot.
 
-FYI: It was meant for fiction and storybooks mostly.
+FYI: It was meant for fiction and storybooks mostly.. and long lecture notes.
 
 # Logo
 
@@ -19,11 +19,9 @@ FYI: It was meant for fiction and storybooks mostly.
 
 # Demo
 
-<p align="center">
-  <video src="assets/demo.mp4" width="700" controls></video>
-  <br>
-  <sub><i>🔊 Please unmute the video player above to hear the speech synthesis voiceover demo.</i></sub>
-</p>
+[![Loudly Written Video Demo](https://img.youtube.com/vi/GMy-5PbBPm4/maxresdefault.jpg)](https://youtu.be/GMy-5PbBPm4)
+
+[Watch the Loudly Written Demo Video on YouTube](https://youtu.be/GMy-5PbBPm4)
 
 # Screenshots
 
