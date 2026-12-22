@@ -23,11 +23,7 @@ class ImportBookUseCase(
 
     suspend fun importBook(file: PlatformFile): BookInfoId {
         val bookId = BookInfoId.generate()
-        val metadata = metadataReader.getBookMetadata(
-            bookId = bookId,
-            file = file
-        )
-        val chapters = metadataReader.getBookChapters(
+        val [metadata, chapters] = metadataReader.readBook(
             bookId = bookId,
             file = file
         )

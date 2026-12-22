@@ -5,6 +5,8 @@ import ai.koog.agents.core.tools.ToolException
 import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.kmp.written.data.metadata.exp.SearchResult
+import com.kmp.written.data.metadata.exp.SourceState
 import com.kmp.written.domain.repositories.AuthorRepository
 import com.kmp.written.domain.repositories.TagRepository
 import kotlinx.coroutines.flow.first
@@ -25,19 +27,19 @@ import kotlinx.serialization.Serializable
  */
 
 internal fun curatorToolRegistry(
-    session: DocumentSession,
+    source: SourceState,
     authors: AuthorRepository,
     tags: TagRepository,
 ): ToolRegistry = ToolRegistry {
     tools(
         listOf(
-            GetEmbeddedMetadataTool(session),
-            GetOutlineTool(session),
-            GetPageTextLengthsTool(session),
-            GetPageHeadingsTool(session),
-            FindTextTool(session),
-            FindRegexTool(session),
-            ReadPageTool(session),
+            GetEmbeddedMetadataTool(source),
+            GetOutlineTool(source),
+            GetPageTextLengthsTool(source),
+            GetPageHeadingsTool(source),
+            FindTextTool(source),
+            FindRegexTool(source),
+            ReadPageTool(source),
             FindKnownAuthorsTool(authors),
             FindKnownTagsTool(tags),
         )
@@ -46,7 +48,7 @@ internal fun curatorToolRegistry(
 
 // ───────────────────────────────────────── the document ─────────────────────────────────────────
 
-internal class GetEmbeddedMetadataTool(private val session: DocumentSession) :
+internal class GetEmbeddedMetadataTool(private val source: SourceState) :
     SimpleTool<GetEmbeddedMetadataTool.Args>(
         argsType = typeToken<Args>(),
         name = "get_embedded_metadata",
@@ -64,10 +66,24 @@ internal class GetEmbeddedMetadataTool(private val session: DocumentSession) :
         val includeTechnical: Boolean = false,
     )
 
-    override suspend fun execute(args: Args): String = session.embeddedMetadata(args.includeTechnical)
+    override suspend fun execute(args: Args): String = buildString {
+        appendLine("title: ${source.title.orNone()}")
+        appendLine("authors: ${source.authors.filter { it.isNotBlank() }.joinToString("; ").orNone()}")
+        appendLine("language: ${source.language.orNone()}")
+        if (args.includeTechnical) {
+            val tech = source.technicalMetadata
+            if (tech.isEmpty()) {
+                appendLine("(No technical metadata fields available)")
+            } else {
+                tech.forEach { (key, value) ->
+                    appendLine("$key: ${value.orNone()}")
+                }
+            }
+        }
+    }.trimEnd()
 }
 
-internal class GetOutlineTool(private val session: DocumentSession) :
+internal class GetOutlineTool(private val source: SourceState) :
     SimpleTool<GetOutlineTool.Args>(
         argsType = typeToken<Args>(),
         name = "get_outline",
@@ -86,7 +102,7 @@ internal class GetOutlineTool(private val session: DocumentSession) :
     )
 
     override suspend fun execute(args: Args): String {
-        val all = session.outline
+        val all = runValidation { source.outline }
         if (all.isEmpty()) return "This file has no outline entries."
 
         if (args.offset !in all.indices) {
@@ -106,7 +122,7 @@ internal class GetOutlineTool(private val session: DocumentSession) :
     }
 }
 
-internal class GetPageTextLengthsTool(private val session: DocumentSession) :
+internal class GetPageTextLengthsTool(private val source: SourceState) :
     SimpleTool<GetPageTextLengthsTool.Args>(
         argsType = typeToken<Args>(),
         name = "get_page_text_lengths",
@@ -124,16 +140,20 @@ internal class GetPageTextLengthsTool(private val session: DocumentSession) :
     )
 
     override suspend fun execute(args: Args): String {
-        session.requirePage(args.fromPage, "fromPage")
-        session.requirePage(args.toPage, "toPage")
-        if (args.fromPage > args.toPage) {
-            throw ToolException.ValidationFailure("fromPage (${args.fromPage}) must not be greater than toPage (${args.toPage}).")
+        val [end, lengths] = runValidation {
+            source.requirePage(args.fromPage, "fromPage")
+            source.requirePage(args.toPage, "toPage")
+            if (args.fromPage > args.toPage) {
+                throw IllegalArgumentException(
+                    "fromPage (${args.fromPage}) must not be greater than toPage (${args.toPage})."
+                )
+            }
+            val end = minOf(args.toPage, args.fromPage + MAX_PAGES - 1)
+            end to source.textLength(args.fromPage, end)
         }
-        val end = minOf(args.toPage, args.fromPage + MAX_PAGES - 1)
-        val rows = session.textLengths(args.fromPage, end)
         return buildString {
             appendLine("Characters per page, pages ${args.fromPage}..$end (pageIndex:chars):")
-            append(rows.joinToString(", ") { (page, chars) -> "$page:$chars" })
+            append(lengths.joinToString(", ") { entry -> "${entry.pageIndex}:${entry.charCount}" })
             if (end < args.toPage) append("\nRange clipped at $MAX_PAGES pages. Continue with fromPage=${end + 1}.")
         }
     }
@@ -143,7 +163,7 @@ internal class GetPageTextLengthsTool(private val session: DocumentSession) :
     }
 }
 
-internal class GetPageHeadingsTool(private val session: DocumentSession) :
+internal class GetPageHeadingsTool(private val source: SourceState) :
     SimpleTool<GetPageHeadingsTool.Args>(
         argsType = typeToken<Args>(),
         name = "get_page_headings",
@@ -159,14 +179,16 @@ internal class GetPageHeadingsTool(private val session: DocumentSession) :
     )
 
     override suspend fun execute(args: Args): String {
-        session.requirePage(args.pageIndex)
-        val headings = session.declaredHeadings(args.pageIndex)
+        val headings = runValidation {
+            source.requirePage(args.pageIndex)
+            source.headings(args.pageIndex)
+        }
         if (headings.isEmpty()) return "No declared headings on page ${args.pageIndex}."
-        return headings.joinToString("\n") { (level, text) -> "h$level: ${text.take(120)}" }
+        return headings.joinToString("\n") { h -> "h${h.level}: ${h.text.take(120)}" }
     }
 }
 
-internal class FindTextTool(private val session: DocumentSession) :
+internal class FindTextTool(private val source: SourceState) :
     SimpleTool<FindTextTool.Args>(
         argsType = typeToken<Args>(),
         name = "find_text",
@@ -190,13 +212,16 @@ internal class FindTextTool(private val session: DocumentSession) :
     override suspend fun execute(args: Args): String {
         val needle = args.text.trim()
         if (needle.isEmpty()) throw ToolException.ValidationFailure("text must not be empty.")
-        return session.findLines(args.fromPage, args.toPage, args.maxResults.coerceIn(1, 60)) {
-            it.contains(needle, ignoreCase = true)
+        val result = runValidation {
+            source.find(args.fromPage, args.toPage, args.maxResults.coerceIn(1, 60)) {
+                it.contains(needle, ignoreCase = true)
+            }
         }
+        return result.formatForAgent()
     }
 }
 
-internal class FindRegexTool(private val session: DocumentSession) :
+internal class FindRegexTool(private val source: SourceState) :
     SimpleTool<FindRegexTool.Args>(
         argsType = typeToken<Args>(),
         name = "find_regex",
@@ -224,13 +249,16 @@ internal class FindRegexTool(private val session: DocumentSession) :
         } catch (e: IllegalArgumentException) {
             throw ToolException.ValidationFailure("pattern is not a valid regular expression: ${e.message}")
         }
-        return session.findLines(args.fromPage, args.toPage, args.maxResults.coerceIn(1, 60)) {
-            regex.containsMatchIn(it)
+        val result = runValidation {
+            source.find(args.fromPage, args.toPage, args.maxResults.coerceIn(1, 60)) {
+                regex.containsMatchIn(it)
+            }
         }
+        return result.formatForAgent()
     }
 }
 
-internal class ReadPageTool(private val session: DocumentSession) :
+internal class ReadPageTool(private val source: SourceState) :
     SimpleTool<ReadPageTool.Args>(
         argsType = typeToken<Args>(),
         name = "read_page",
@@ -248,9 +276,11 @@ internal class ReadPageTool(private val session: DocumentSession) :
     )
 
     override suspend fun execute(args: Args): String {
-        session.requirePage(args.pageIndex)
         val limit = args.maxChars.coerceIn(200, 6000)
-        val text = session.pageText(args.pageIndex).trim()
+        val text = runValidation {
+            source.requirePage(args.pageIndex)
+            source.read(args.pageIndex).trim()
+        }
         if (text.isEmpty()) {
             return "Page ${args.pageIndex} has no extractable text (blank page, image-only page, or a scan)."
         }
@@ -305,6 +335,34 @@ internal class FindKnownTagsTool(private val tags: TagRepository) :
         describeMatches("tags", tags.tags().first().map { it.name }, args.query, args.limit)
 }
 
+// ───────────────────────────────────────── helpers ─────────────────────────────────────────
+
+private inline fun <T> runValidation(block: () -> T): T =
+    try {
+        block()
+    } catch (e: ToolException) {
+        throw e
+    } catch (e: IllegalArgumentException) {
+        throw ToolException.ValidationFailure(e.message ?: "Invalid argument.")
+    } catch (e: IllegalStateException) {
+        throw ToolException.ValidationFailure(e.message ?: "Invalid document state.")
+    }
+
+private fun SearchResult.formatForAgent(): String {
+    if (matches.isEmpty()) {
+        return "No matching lines on pages $fromPage..$toPage."
+    }
+    return buildString {
+        appendLine("${matches.size} matching line(s), format page|line, scanned pages $fromPage..$lastScannedPage:")
+        matches.forEach { hit ->
+            appendLine("${hit.pageIndex}|${hit.line.take(120)}")
+        }
+        if (stoppedAtLimit) {
+            append("Stopped at maxResults. Continue with from=${lastScannedPage + 1}, or make the query more specific.")
+        }
+    }.trimEnd()
+}
+
 private fun describeMatches(label: String, all: List<String>, query: String, limit: Int): String {
     if (all.isEmpty()) return "The library holds no $label yet."
     val q = query.trim()
@@ -321,3 +379,5 @@ private fun describeMatches(label: String, all: List<String>, query: String, lim
         }
     }
 }
+
+private fun String?.orNone(): String = this?.trim()?.takeIf { it.isNotEmpty() } ?: "(none)"

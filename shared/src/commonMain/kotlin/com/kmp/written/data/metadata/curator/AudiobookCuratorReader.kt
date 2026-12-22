@@ -12,7 +12,8 @@ import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.MessagePart
 import ai.koog.prompt.streaming.StreamFrame
 import co.touchlab.kermit.Logger
-import com.kmp.written.data.metadata.renderCoverPng
+import com.kmp.written.data.metadata.exp.DocumentState
+import com.kmp.written.data.metadata.exp.SourceState
 import com.kmp.written.domain.metadata.BookMetadata
 import com.kmp.written.domain.metadata.BookMetadataReader
 import com.kmp.written.domain.metadata.CuratorMetadataExtractionProgress
@@ -23,21 +24,13 @@ import com.kmp.written.domain.models.ChapterInfoId
 import com.kmp.written.domain.player.pipeline.estimateTextDuration
 import com.kmp.written.domain.repositories.AuthorRepository
 import com.kmp.written.domain.repositories.TagRepository
-import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.absolutePath
-import io.github.vinceglb.filekit.createDirectories
-import io.github.vinceglb.filekit.exists
-import io.github.vinceglb.filekit.filesDir
 import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.resolve
-import io.github.vinceglb.filekit.write
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -48,10 +41,6 @@ import kotlin.time.Duration.Companion.minutes
  * Division of labour:
  *  - the agent decides: title, authors, tags, language, where chapters start, where real content ends;
  *  - this class measures and builds: page count, format, path, cover, ids, chapter end pages, chapter text.
- *
- * The agent runs once per book. `getBookMetadata` and `getBookChapters` are separate calls on the interface,
- * so the result of the run is held in a one-slot cache keyed by file path, exactly like the manual reader keeps
- * its document. `getBookChapters` is the last call of an import and releases the slot.
  */
 class AudiobookCuratorReader(
     private val llmModel: LLModel,
@@ -67,92 +56,62 @@ class AudiobookCuratorReader(
     private val _progress = MutableSharedFlow<MetadataExtractionProgress>(extraBufferCapacity = 64)
     override val progress: Flow<MetadataExtractionProgress> = _progress.asSharedFlow()
 
-    private class Slot(val path: String, val session: DocumentSession, val curation: Curation)
-
-    private val slotLock = Mutex()
-    private var slot: Slot? = null
-
     // ───────────────────────────── BookMetadataReader ─────────────────────────────
 
-    override suspend fun getBookMetadata(bookId: BookInfoId, file: PlatformFile): BookMetadata {
-        val (session, curation) = curate(file).let { it.session to it.curation }
-
-        val storedAuthors = authorRepository.authors().first().map { it.name }
-        val storedTags = tagRepository.tags().first().map { it.name }
-
-        val title = curation.title.trim().ifBlank { file.name.substringBeforeLast('.') }
-        val authors = curation.authors
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .map { canonical(it, storedAuthors) }
-            .distinctBy { key(it) }
-        val tags = curation.tags
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .map { canonical(it, storedTags) }
-            .distinctBy { key(it) }
-            .take(MAX_TAGS)
-
-        val metadata = BookMetadata(
-            title = title,
-            authors = authors,
-            tags = tags,
-            format = session.format,
-            pageCount = session.pageCount,
-            language = normalizeLanguage(curation.language, session.embeddedLanguage),
-            coverPath = saveCover(bookId, session) ?: "",
-            filePath = file.absolutePath(),
-        )
-        logger.i { "getBookMetadata -> $metadata" }
-        return metadata
-    }
-
-    override suspend fun getBookChapters(bookId: BookInfoId, file: PlatformFile): List<ChapterInfo> {
-        val current = curate(file)
+    override suspend fun readBook(bookId: BookInfoId, file: PlatformFile): Pair<BookMetadata, List<ChapterInfo>> {
+        val source = DocumentState.open(file, bookId)
         try {
-            return buildChapters(bookId, current)
+            if (source.pageCount == 0) error("The document has no pages.")
+            val curation = runCurator(source)
+
+            val storedAuthors = authorRepository.authors().first().map { it.name }
+            val storedTags = tagRepository.tags().first().map { it.name }
+
+            val title = curation.title.trim().ifBlank { file.name.substringBeforeLast('.') }
+            val authors = curation.authors
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .map { canonical(it, storedAuthors) }
+                .distinctBy { key(it) }
+            val tags = curation.tags
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .map { canonical(it, storedTags) }
+                .distinctBy { key(it) }
+                .take(MAX_TAGS)
+
+            val coverPath = source.cover() ?: ""
+
+            val metadata = BookMetadata(
+                title = title,
+                authors = authors,
+                tags = tags,
+                format = source.format,
+                pageCount = source.pageCount,
+                language = normalizeLanguage(curation.language, source.language),
+                coverPath = coverPath,
+                filePath = file.absolutePath(),
+            )
+            logger.i { "readBook metadata -> $metadata" }
+
+            val chapters = buildChapters(bookId, source, curation)
+            return metadata to chapters
         } finally {
-            release(current)
+            source.close()
         }
     }
 
     // ───────────────────────────── the agent run ─────────────────────────────
 
-    private suspend fun curate(file: PlatformFile): Slot = slotLock.withLock {
-        val path = file.absolutePath()
-        slot?.takeIf { it.path == path }?.let { return it }
-
-        slot?.session?.close()
-        slot = null
-
-        val session = DocumentSession.open(file)
-        try {
-            if (session.pageCount == 0) error("The document has no pages.")
-            val curation = runCurator(session)
-            Slot(path, session, curation).also { slot = it }
-        } catch (t: Throwable) {
-            session.close()
-            throw t
-        }
-    }
-
-    private suspend fun release(finished: Slot) = slotLock.withLock {
-        finished.session.close()
-        if (slot === finished) slot = null
-    }
-
-    private suspend fun runCurator(session: DocumentSession): Curation {
+    private suspend fun runCurator(source: SourceState): Curation {
         val knownAuthors = authorRepository.authors().first().size
         val knownTags = tagRepository.tags().first().size
 
-        // One subgraph, one finish tool. subgraphWithTask forces the model to keep calling tools
-        // (tool choice = required) until it calls `finalize_task_result` with a valid Curation. A malformed
-        // Curation is rejected back to the model, which then repairs it. There is no step limit of our own.
         val strategy = strategy<String, Curation>("audiobook-curator") {
             val curate by subgraphWithTask<String, Curation>(
                 toolSelectionStrategy = ToolSelectionStrategy.ALL,
-                parallelTools = true, // safe: every touch of the document is serialized inside DocumentSession
-                assistantResponseRepeatMax = 5, // tolerated chatty replies before giving up
+                parallelTools = true,
+                assistantResponseRepeatMax = 5,
             ) { task -> task }
 
             edge(nodeStart forwardTo curate)
@@ -164,10 +123,10 @@ class AudiobookCuratorReader(
             agentConfig = AIAgentConfig(
                 prompt = prompt("audiobook-curator") { system(CURATOR_SYSTEM_PROMPT) },
                 model = llmModel,
-                maxAgentIterations = Int.MAX_VALUE, // unbounded; the wall-clock timeout below is the circuit breaker
+                maxAgentIterations = Int.MAX_VALUE,
             ),
             strategy = strategy,
-            toolRegistry = curatorToolRegistry(session, authorRepository, tagRepository),
+            toolRegistry = curatorToolRegistry(source, authorRepository, tagRepository),
         ) {
             handleEvents {
                 var step = 0
@@ -230,12 +189,12 @@ class AudiobookCuratorReader(
             }
         }
 
-        logger.i { "Curator starts: ${session.fileName} (${session.format}, ${session.pageCount} pages)" }
+        val fileName = source.id.substringAfterLast('/')
+        logger.i { "Curator starts: $fileName (${source.pageCount} pages)" }
         _progress.emit(CuratorMetadataExtractionProgress.StartingUp)
-        // withTimeoutOrNull (not withTimeout): a TimeoutCancellationException is a CancellationException and
-        // would look like the caller was cancelled.
+
         val curation = withTimeoutOrNull(timeout) {
-            agent.run(curatorTaskPrompt(session, knownAuthors, knownTags))
+            agent.run(curatorTaskPrompt(source, knownAuthors, knownTags))
         } ?: error("The curator did not finish within $timeout.")
 
         logger.i {
@@ -249,12 +208,10 @@ class AudiobookCuratorReader(
 
     // ───────────────────────────── building facts from judgement ─────────────────────────────
 
-    private suspend fun buildChapters(bookId: BookInfoId, current: Slot): List<ChapterInfo> {
-        val session = current.session
-        val curation = current.curation
-        val lastPage = session.pageCount - 1
+    private suspend fun buildChapters(bookId: BookInfoId, source: SourceState, curation: Curation): List<ChapterInfo> {
+        val lastPage = source.pageCount - 1
+        val fileName = source.id.substringAfterLast('/')
 
-        // Sanitise the agent's verdict. Stable sort: two headings on one page keep the order the agent gave them.
         val entries = curation.chapters
             .map { it.copy(title = it.title.trim(), depth = it.depth.coerceIn(0, 2), startPage = it.startPage.coerceIn(0, lastPage)) }
             .filter { it.title.isNotEmpty() }
@@ -263,10 +220,10 @@ class AudiobookCuratorReader(
 
         if (entries.isEmpty()) {
             logger.w { "Curator returned no chapters; creating a single whole-book chapter." }
-            val text = session.textOfRange(0, lastPage)
+            val text = source.read(0, lastPage)
             return listOf(
                 newChapter(
-                    bookId, index = 0, depth = 0, title = curation.title.trim().ifBlank { session.fileName.substringBeforeLast('.') },
+                    bookId, index = 0, depth = 0, title = curation.title.trim().ifBlank { fileName.substringBeforeLast('.') },
                     start = 0, end = lastPage, content = text, summary = text.take(3000),
                 )
             )
@@ -282,11 +239,9 @@ class AudiobookCuratorReader(
                 next.startPage > entry.startPage -> next.startPage - 1
                 else -> entry.startPage
             }
-            // Chapters never overlap, so no text is read twice. A heading that shares its page with the next one
-            // (a Part title above Chapter 1) is a pure container: it keeps its place in the list but has no text.
-            val content = if (sharesStartWithNext) "" else session.textOfRange(entry.startPage, end)
+            val content = if (sharesStartWithNext) "" else source.read(entry.startPage, end)
             newChapter(bookId, i, entry.depth, entry.title, entry.startPage, end, content, summary = entry.summary)
-        }.also { logger.i { "getBookChapters -> ${it.size} chapters" } }
+        }.also { logger.i { "buildChapters -> ${it.size} chapters" } }
     }
 
     private fun newChapter(
@@ -314,25 +269,8 @@ class AudiobookCuratorReader(
         isBookmarked = false,
     )
 
-    private suspend fun saveCover(bookId: BookInfoId, session: DocumentSession): String? = try {
-        val png = renderCoverPng(session.document)
-        if (png == null || png.isEmpty()) {
-            null
-        } else {
-            val dir = FileKit.filesDir.resolve("covers")
-            if (!dir.exists()) dir.createDirectories()
-            val target = dir.resolve("cover_image_${bookId.value}.png")
-            target.write(png)
-            target.absolutePath()
-        }
-    } catch (t: Throwable) {
-        logger.e(t) { "Cover extraction failed for ${bookId.value}" }
-        null
-    }
-
     // ───────────────────────────── small deterministic helpers ─────────────────────────────
 
-    /** Backstop for the agent: reuse the stored spelling when only case, spacing or punctuation differ. */
     private fun canonical(name: String, stored: List<String>): String =
         stored.firstOrNull { key(it) == key(name) } ?: name
 

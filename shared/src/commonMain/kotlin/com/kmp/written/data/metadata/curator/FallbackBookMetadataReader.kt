@@ -37,11 +37,8 @@ class FallbackBookMetadataReader(
         fallback.progress
     )
 
-    override suspend fun getBookMetadata(bookId: BookInfoId, file: PlatformFile): BookMetadata =
-        attempt(file, { primary.getBookMetadata(bookId, file) }, { fallback.getBookMetadata(bookId, file) })
-
-    override suspend fun getBookChapters(bookId: BookInfoId, file: PlatformFile): List<ChapterInfo> =
-        attempt(file, { primary.getBookChapters(bookId, file) }, { fallback.getBookChapters(bookId, file) })
+    override suspend fun readBook(bookId: BookInfoId, file: PlatformFile): Pair<BookMetadata, List<ChapterInfo>> =
+        attempt(file, { primary.readBook(bookId, file) }, { fallback.readBook(bookId, file) })
 
     private suspend fun <T> attempt(file: PlatformFile, usePrimary: suspend () -> T, useFallback: suspend () -> T): T {
         val path = file.absolutePath()

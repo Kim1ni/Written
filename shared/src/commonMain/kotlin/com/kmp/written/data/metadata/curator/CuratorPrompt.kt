@@ -1,5 +1,8 @@
 package com.kmp.written.data.metadata.curator
 
+import com.kmp.written.data.metadata.exp.DocumentState
+import com.kmp.written.data.metadata.exp.SourceState
+
 internal val CURATOR_SYSTEM_PROMPT: String = """
 You are the curator of an audiobook library.
 
@@ -122,17 +125,24 @@ evidence decided the title, authors and chapters, and anything you were unsure a
 """.trimIndent()
 
 internal fun curatorTaskPrompt(
-    session: DocumentSession,
+    source: SourceState,
     knownAuthorCount: Int,
     knownTagCount: Int,
-): String = """
+): String {
+    val fileName = source.id.substringAfterLast('/')
+    val ext = source.id.substringAfterLast('.', "").lowercase()
+    val formatName = (source as? DocumentState)?.format?.name ?: ext.uppercase()
+    val sizeKb = source.sizeBytes / 1024
+
+    return """
 Curate this book.
 
 Facts measured by the app:
-- File name: ${session.fileName}
-- Format: ${session.format.name} (extension .${session.extension})
-- Size: ${session.sizeBytes / 1024} KB
-- Pages: ${session.pageCount} (pageIndex runs 0..${session.pageCount - 1})
-- Outline entries: ${session.outline.size}
+- File name: $fileName
+- Format: $formatName (extension .$ext)
+- Size: $sizeKb KB
+- Pages: ${source.pageCount} (pageIndex runs 0..${source.pageCount - 1})
+- Outline entries: ${source.outline.size}
 - The library already holds $knownAuthorCount authors and $knownTagCount tags.
 """.trimIndent()
+}
