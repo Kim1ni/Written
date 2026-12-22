@@ -13,13 +13,8 @@ interface BookMetadataReader {
     val progress: Flow<MetadataExtractionProgress>
 
     /**
-     * Extracts attributes of a file that are worth storing
+     * Reads a book file and extracts both metadata and chapters in a single pass
      */
-    suspend fun getBookMetadata(bookId: BookInfoId, file: PlatformFile): BookMetadata
-
-    /**
-     * Extracts chapters directly from document outline / bookmarks
-     */
-    suspend fun getBookChapters(bookId: BookInfoId, file: PlatformFile): List<ChapterInfo>
+    suspend fun readBook(bookId: BookInfoId, file: PlatformFile): Pair<BookMetadata, List<ChapterInfo>>
 
 }
